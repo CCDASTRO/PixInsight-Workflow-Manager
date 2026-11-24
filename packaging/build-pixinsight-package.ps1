@@ -2,12 +2,12 @@
 param(
     [Parameter()]
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string] $Version = '1.10.1',
+    [string] $Version = '1.10.2',
 
-    # Explicit release ceiling: do not advertise compatibility with future releases.
-    [Parameter()]
-    [ValidateSet('1.9.4', '1.9.5', '1.9.6')]
-    [string] $MaximumPixInsightVersion = '1.9.6'
+    # Use the first verified PixInsight 1.9.6 build that ships the secure engine.
+    [Parameter(Mandatory)]
+    [ValidateRange(1719, 99999)]
+    [int] $MinimumPixInsightBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -147,11 +147,11 @@ $manifest = @"
     <p>CCDASTRO PixInsight Scripts</p>
     <p>Configurable post-processing workflows for integrated color master images.</p>
   </description>
-  <platform os="all" arch="noarch" version="1.9.4:$MaximumPixInsightVersion">
+  <platform os="all" arch="noarch" version="1.9.6.${MinimumPixInsightBuild}:1.9.99">
     <package fileName="$packageName" sha1="$sha1" type="script" releaseDate="$releaseDate">
       <title>CCDASTRO Workflow Manager $Version</title>
       <description>
-        <p>v1.10.1 replaces AutoDBE icon settings with an editable setup dialog. Validated parameters are saved with the workflow; older saved settings receive defaults. Includes automatic radius/smoothing overrides, cancel and reset controls. No AutoDBE process icon is read or required.</p>
+        <p>Uses the separately signed PixInsight ImageSolver engine. Requires a PixInsight build that ships the secure astrometry include.</p>
         <ul>
           <li>Scores are provisional heuristics. Widths are moment estimates, not fitted PSFs; true object SNR and calibration accuracy are not measured. Background variation is not penalized. Insufficient measurements leave the overall score unavailable. No new processing blocks.</li>
           <li>MultiscaleTGVDenoise is available for linear processing, ordered passes and general-mode final cleanup; no model or icon required.</li>
@@ -171,6 +171,9 @@ $manifest = @"
 [System.IO.File]::WriteAllText($manifestPath, $manifest, $utf8WithoutBom)
 
 [xml] $parsedManifest = [System.IO.File]::ReadAllText($manifestPath)
+if ($parsedManifest.xri.platform.version -ne "1.9.6.${MinimumPixInsightBuild}:1.9.99") {
+    throw 'Manifest PixInsight compatibility range validation failed.'
+}
 $packageNode = $parsedManifest.xri.platform.package
 if ($packageNode.fileName -ne $packageName) {
     throw 'Manifest package filename validation failed.'

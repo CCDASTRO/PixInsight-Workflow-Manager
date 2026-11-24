@@ -18,34 +18,11 @@ If the `CCDASTRO` menu is missing after first installation, open **Script >
 Feature Scripts**, click **Add**, and select PixInsight's installed `src/scripts`
 directory to force registration of newly installed script folders.
 
-The package and `updates.xri` are generated from the repository root with:
+## Sign and publish the secure ImageSolver update
 
-```powershell
-.\packaging\build-pixinsight-package.ps1 -Version 1.10.1 -MaximumPixInsightVersion 1.9.6
-```
+1. Verify the first PixInsight 1.9.6 build that ships `include/pjsr/astrometry/ImageSolverEngine.js`. Read its build number in **Help → About PixInsight** and run `./packaging/prepare-codesign.ps1` against that installation.
+2. Use CodeSign from the verified build to sign `pixinsight/CCDASTROWorkflowManager.js`. Save the new signature beside the script as `CCDASTROWorkflowManager.xsgn` and verify the script in PixInsight.
+3. Run `./packaging/build-pixinsight-package.ps1 -MinimumPixInsightBuild <verified-build>`. The builder emits the ZIP and an unsigned `updates.xri` with the range `1.9.6.<verified-build>:1.9.99`. It validates the source version, permitted ZIP paths, archive SHA-1, and manifest fields.
+4. Sign the generated `updates.xri` with PixInsight CodeSign. Verify the repository signature and update installation on the verified minimum build. Publish the script signature, ZIP, and signed manifest together.
 
-The builder validates the source version, ZIP layout, SHA-1, XML, release date,
-and UTF-8 encoding without a byte-order mark. It allows only the CCDASTRO
-script, its signature, both included workflow engines, and their parent directories in the ZIP. The default
-compatibility range ends at 1.9.6, rather than advertising future releases.
-See [the 1.9.6 release checks](../docs/PIXINSIGHT-1.9.6.md) before publishing.
-
-For a release with script or included ImageSolver dependency changes, use this order:
-
-1. Run `./packaging/prepare-codesign.ps1`. This copies PixInsight's installed
-   `ImageSolver` dependency into the temporary relative location required by
-   CodeSign. The copied directory is ignored by Git.
-2. Sign `pixinsight/CCDASTROWorkflowManager.js` with PixInsight CodeSign and
-   save the generated signature as
-   `pixinsight/CCDASTROWorkflowManager.xsgn`.
-3. Run the package builder shown above. It creates
-   `updates/CCDASTROWorkflowManager-1.10.1.zip`, calculates its SHA-1, and
-   regenerates `updates/updates.xri`.
-4. Sign the newly generated `updates/updates.xri` with PixInsight CodeSign.
-5. Commit and publish the script, `.xsgn`, ZIP, and signed manifest together.
-
-A signature created for different script contents is not valid for the current
-source. When only packaging changes, reuse the unchanged script and its valid
-signature, starting at step 3. Re-sign the regenerated manifest in all cases.
-
-CodeSign embeds the repository signature directly in the `.xri` file.
+The package contains the workflow script, its signature, and the two CCDASTRO engines. The ImageSolver engine ships with PixInsight as a separately signed astrometry library.

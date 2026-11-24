@@ -11,33 +11,12 @@
 #feature-info  Profile-driven color-master post-processing workflow with metadata-assisted plate solving and starless branches.
 
 #define SETTINGS_MODULE "CCDASTROWorkflowManager"
-#define SOLVER_SETTINGS_MODULE "ImageSolver"
-#ifgteq __PI_BUILD__ 1718
-#define VERSION "6.6.1"
-#else
-#ifgteq __PI_BUILD__ 1707
-#define VERSION "6.6.0"
-#else
-#ifgteq __PI_BUILD__ 1702
-#define VERSION "6.5.0"
-#else
-#define VERSION "6.4.2"
-#endif
-#endif
-#endif
-#include <pjsr/astrometry/AstrometricMetadata.js>
-#include <pjsr/astrometry/AstronomicalCatalogs.js>
-#ifgteq __PI_BUILD__ 1718
-#include <pjsr/astrometry/SearchCoordinatesDialog.js>
-#endif
-#include "../ImageSolver/ImageSolverEngine.js"
-#undef VERSION
-
-#ifdef TITLE
-#undef TITLE
-#endif
 #define TITLE "CCDASTRO Workflow Manager"
-#define VERSION "1.10.1"
+
+#include <pjsr/astrometry/ImageSolverEngine.js>
+#include <pjsr/astrometry/SearchCoordinatesDialog.js>
+
+#define VERSION "1.10.2"
 #include "CCDASTROAdvancedWorkflow.jsh"
 
 var WORKFLOW_STATE_KEY = SETTINGS_MODULE + "/LastWorkflowState";

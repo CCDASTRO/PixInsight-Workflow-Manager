@@ -26,10 +26,7 @@ and does not automatically inherit updates to the installed vendor script.
 ## PixInsight libraries
 
 PJSR astrometry includes are PixInsight's secure, separately signed code.
-ImageSolverEngine.js is included from the installed PixInsight distribution under
-its existing PCL License 2.0 notices; its content is part of this workflow signature.
-It is not redistributed here. A change to ImageSolverEngine.js can require the
-workflow to be re-signed. No deprecated AdP/ImageSolver.js is used.
+The v1.10.2 source uses the secure ImageSolver engine from the PixInsight pjsr/astrometry library under its PCL License 2.0 notices. CCDASTRO does not redistribute that library.
 
 
 Bill Blanshan Star Method V3: the optional finishing operation preserves the attributed PixelMath expression recorded in the user-supplied M42 LRGB Final.xisf processing history. Source image name, iterations and mode are parameterized. No image or external mask from that file is distributed.

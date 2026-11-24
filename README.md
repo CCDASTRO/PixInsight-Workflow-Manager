@@ -1,4 +1,6 @@
-# CCDASTRO PixInsight Workflow Manager v1.10.1
+# CCDASTRO PixInsight Workflow Manager
+
+> **Secure ImageSolver migration.** The v1.10.2 source uses the separately signed PixInsight library `pjsr/astrometry/ImageSolverEngine.js`. Package availability depends on confirming the first compatible PixInsight 1.9.6 build and re-signing the workflow. The current signed download below is v1.10.1.
 
 [Download the v1.10.1 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.1/CCDASTROWorkflowManager-1.10.1-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
 

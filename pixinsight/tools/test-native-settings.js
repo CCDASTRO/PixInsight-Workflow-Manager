@@ -29,6 +29,10 @@ ctx.nativeSettings.spfc.responseMode='Custom';assert.throws(()=>ctx.configuredNa
 assert.throws(()=>ctx.configuredNativeProcess('mgc'),/Add MARS/);ctx.nativeSettings.mgc.databaseFiles='missing.xmars';assert.throws(()=>ctx.configuredNativeProcess('mgc'),/file missing/);ctx.nativeSettings.mgc.databaseFiles='mars.xmars';const mgc=ctx.configuredNativeProcess('mgc');assert.equal(mgc.useMARSDatabase,true);assert.equal(mgc.command,'');assert.equal(mgc.marsDatabaseFiles[0][1],'mars.xmars');
 const mlt=ctx.configuredNativeProcess('finalMLT');assert.equal(mlt.layers[0][3],true);assert.equal(mlt.layers[3][3],false);assert.equal(mlt.layers[4][3],false);assert.equal(mlt.linear,false);
 for(const id of ['finalNoiseX','finalACDNR'])assert.ok(ctx.configuredNativeProcess(id));ctx.nativeSettings.finalMLD.modelPath='model.pb';assert.ok(ctx.configuredNativeProcess('finalMLD'));
+const beforeStarExtraction=JSON.parse(JSON.stringify(ctx.nativeSettings));
+delete beforeStarExtraction.mlStarExtraction;
+ctx.restoreNativeSettings(beforeStarExtraction);
+assert.equal(ctx.nativeSettings.mlStarExtraction.modelPath,"");
 const snapshot=JSON.parse(JSON.stringify(ctx.nativeSettings));ctx.restoreNativeSettings(snapshot);snapshot.pcc.neutralizeBackground=false;assert.equal(ctx.nativeSettings.pcc.neutralizeBackground,true);const bad=JSON.parse(JSON.stringify(ctx.nativeSettings));bad.mas.targetBackground=NaN;assert.throws(()=>ctx.restoreNativeSettings(bad));
 // Final cleanup uses the selected tool directly, preserving its separate process amount.
 vm.runInContext(source.slice(source.indexOf('function configuredFinalDenoise('),source.indexOf('function buildFinishingCandidate(')),ctx);

@@ -1,6 +1,6 @@
-# CCDASTRO PixInsight Workflow Manager v1.10.1
+# CCDASTRO PixInsight Workflow Manager v1.10.2
 
-[Download the v1.10.1 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.1/CCDASTROWorkflowManager-1.10.1-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
+[Download the v1.10.2 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.2/CCDASTROWorkflowManager-1.10.2-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
 
 A configurable PixInsight workflow for integrated linear color images or separate
 registered LRGB masters. Choose processing tools and review stretching, masks and
@@ -38,7 +38,7 @@ this page. Manual installation is an alternative, not an additional required ste
    its matching `CCDASTROWorkflowManager.xsgn` signature and the included
    `CCDASTROAutoDBEEngine.jsh` into it. Also include `CCDASTROAdvancedWorkflow.jsh` for v1.2.0. All four files must be from the same signed release.
    This sibling location is required because the workflow uses PixInsight's installed
-   `src/scripts/ImageSolver` library.
+   `src/scripts/ImageSolver` library on older builds. Build 1723 uses the signed PJSR ImageSolver library.
 4. Start PixInsight and choose **Script > Feature Scripts**.
 5. Click **Add** and select the new `src/scripts/CCDASTRO` directory.
 6. Enable recursive search if available and allow the feature scan to finish.
@@ -73,6 +73,14 @@ SPFC setup now offers **Sony color camera – no external filter** and **Sony co
 ## Input master advisory
 
 Validate and Run now report an advisory **overall quality score alongside data integrity**, using bounded interior samples. Measurements include Gaussian-equivalent stellar widths, eccentricity, elongated-star fraction, center-to-outer-field consistency, local noise, stellar peak-to-noise contrast and background variation. **Master quality details** opens a scrollable report. Widths are moment estimates, not fitted PSFs; true object SNR and calibration accuracy are not established. Background variation may be real nebulosity and is not penalized. Insufficient measurements leave the overall score unavailable. Scores are provisional heuristics, not universal grades across targets, filters or equipment. Enabled run reports retain all measurements. [Methods, thresholds and limitations](docs/MASTER-QUALITY-ADVISORY.md).
+
+## PixInsight 1.9.6 build 1723
+
+- **Plate solving.** Uses the signed PJSR ImageSolver 6.7 engine. When a local Gaia DR4 or DR4/SP catalog is configured, the workflow selects it for both seeded and blind solves. Configure a matching Gaia astrometric index for blind solving and retain the actual capture date.
+- **Color and flux calibration.** Configure Gaia DR4/SP for SPCC and SPFC. PCC is an optional color-calibration choice using Gaia DR4/PT in automatic mode. Its Gaia white-reference indices are available in PCC Setup.
+- **Star separation.** Choose MLStarExtraction in Star separation or add it to Ordered Passes. Select the downloaded MLStarExtraction model in Setup. Linear separation produces a starless image and a stars-only branch. Post-stretch passes produce a starless result. MLDenoise uses its own model. PixInsight manages the available GPU devices for both processes.
+- **Before opening the manager.** Use Blink to review and reject unsuitable subframes. WBPP 3.3.0 can correct local-normalization reference gradients when using integrated references and a suitable gradient reference. WBPP can use configured MARS data or a plate-solved, flux-calibrated reference image. Inspect the integrated master before applying post-processing gradient correction.
+- **Other PixInsight tools.** ExoplanetAnalysis, AperturePhotometry, PhotometricAnalysis, and SkyChartGenerator are available independently for photometry and charting.
 
 ## Build 1718 additions
 
@@ -855,6 +863,10 @@ External tools retain their own installation, licensing and model requirements. 
 <a id="revision-history"></a>
 
 ## Changelog
+
+### v1.10.2
+
+Adds the signed PJSR ImageSolver integration and Gaia DR4 selection, Gaia DR4/PT PCC settings, and MLStarExtraction in standard and ordered processing. On Windows build 1723, native tests produced DR4/SP seeded and blind solutions, completed PCC, SPCC and SPFC, ran MLDenoise and produced both MLStarExtraction branches. All 39 regression suites pass.
 
 ### v1.10.1
 

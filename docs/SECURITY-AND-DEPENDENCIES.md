@@ -70,7 +70,7 @@ no executable response is evaluated by the workflow. Required services/catalogs
 and offline operation vary with the selected process and installed catalogs.
 
 PJSR astrometry includes are separately signed secure PixInsight code.
-ImageSolverEngine.js is included from the installed src/scripts/ImageSolver
+Build 1723 and later use the signed PJSR include at `include/pjsr/astrometry/ImageSolverEngine.js`. Older builds include ImageSolverEngine.js from the installed src/scripts/ImageSolver
 location and is covered by the workflow signature. Updating that engine can
 invalidate the signature and require a re-signed workflow release. Never modify
 PixInsight's engine to repair a signature. The deprecated AdP/ImageSolver.js is

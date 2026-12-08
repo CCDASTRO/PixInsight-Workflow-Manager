@@ -325,6 +325,11 @@
           "id": "starNet2",
           "kind": "process",
           "processClass": "StarNet2"
+        },
+        {
+          "id": "mlStarExtraction",
+          "kind": "process",
+          "processClass": "MLStarExtraction"
         }
       ],
       "requires": [

@@ -12,6 +12,10 @@
 
 #define SETTINGS_MODULE "CCDASTROWorkflowManager"
 #define SOLVER_SETTINGS_MODULE "ImageSolver"
+#ifgteq __PI_BUILD__ 1723
+#define TITLE "ImageSolver"
+#include <pjsr/astrometry/ImageSolverEngine.js>
+#else
 #ifgteq __PI_BUILD__ 1718
 #define VERSION "6.6.1"
 #else
@@ -27,17 +31,18 @@
 #endif
 #include <pjsr/astrometry/AstrometricMetadata.js>
 #include <pjsr/astrometry/AstronomicalCatalogs.js>
+#include "../ImageSolver/ImageSolverEngine.js"
+#undef VERSION
+#endif
 #ifgteq __PI_BUILD__ 1718
 #include <pjsr/astrometry/SearchCoordinatesDialog.js>
 #endif
-#include "../ImageSolver/ImageSolverEngine.js"
-#undef VERSION
 
 #ifdef TITLE
 #undef TITLE
 #endif
 #define TITLE "CCDASTRO Workflow Manager"
-#define VERSION "1.10.1"
+#define VERSION "1.10.2"
 #include "CCDASTROAdvancedWorkflow.jsh"
 
 var WORKFLOW_STATE_KEY = SETTINGS_MODULE + "/LastWorkflowState";
@@ -58,6 +63,7 @@ var adapterHelp = {
    noiseXTerminator: "Use NoiseXTerminator for the main noise-reduction pass.",
    mlDenoise: "Set MLDenoise model path and strength in workflow setup; an advanced icon override is optional.",
    starXTerminator: "Use StarXTerminator and request a separate stars-only image.",
+   mlStarExtraction: "Use PixInsight MLStarExtraction with a configured neural network model.",
    starNet2: "Use StarNet2 in linear mode and request a separate stars-only image.",
 };
 
@@ -525,7 +531,27 @@ PlateSolveAdapter.prototype.execute = function(view)
       throw new Error("Plate solving requires observation time for the Gaia catalog. Restore the actual capture DATE-OBS metadata in this image, or solve it in ImageSolver with the correct observation date before running the workflow. No date has been invented.");
    }
    if (typeof CatalogMode !== "undefined")
+   {
       solver.solverCfg.catalogMode = CatalogMode.Automatic;
+      if (typeof Gaia !== "undefined" && Gaia.DataRelease_4_SP !== undefined)
+      {
+         var catalog = new Gaia;
+         catalog.command = "get-info";
+         catalog.verbosity = 0;
+         var releases = [[Gaia.DataRelease_4, "GaiaDR4_XPSD"], [Gaia.DataRelease_4_SP, "GaiaDR4SP_XPSD"]];
+         for (var i = 0; i < releases.length; ++i)
+         {
+            catalog.dataRelease = releases[i][0];
+            catalog.executeGlobal();
+            if (catalog.isValid)
+            {
+               solver.solverCfg.catalogMode = CatalogMode.LocalXPSDServer;
+               solver.solverCfg.catalog = releases[i][1];
+               break;
+            }
+         }
+      }
+   }
 
    if (!seeded) logLine("Running ImageSolver blind solving on " + view.fullId + ".");
    else logLine("Running ImageSolver on " + view.fullId + "; seed source="+this.settings.source+"; RA="+this.settings.ra+" deg; Dec="+this.settings.dec+" deg; scale="+(solver.metadata.resolution*3600)+" arcsec/pixel.");
@@ -661,13 +687,17 @@ function nativeControlDefinitions()
    function histogram(){return [n("shadows","Shadows (0-1)",0,0,1),n("midtones","Midtones (0-1)",0.5,0.000001,0.999999),n("highlights","Highlights (0-1)",1,0,1)];}
    function ml(){return [t("modelPath","Neural network model","","file"),n("amount","Denoise strength (0-1)",0.9,0,1),n("overlapPercent","Overlap (%)",25,1,100,true),e("precision","Precision","Precision_Fast",[["Precision_Fast","Fast"],["Precision_High","High"]]),b("mask","Local support",false)];}
    function tgv(general){return [n("strength","Strength",0.5,0,1),n("chrominance","Chrominance",0.5,0,1),n("smoothness","Smoothness",0.5,0,1),n("scales","Scales",2,1,8,true),n("amount","Amount",1,0,1),b("deepSky","Deep-sky image (linear data)",!general),b("pitFill","Fill sub-PSF pits",true),b("pointSources","Model point sources",false),n("pointSourceThreshold","Point-source threshold (sigma)",4,2,10),b("mask","Local support",false),e("maskMode","Local support mode","MaskMode_Significance",[["MaskMode_Significance","Significance"],["MaskMode_Brightness","Brightness"]]),n("maskThreshold","Significance threshold",0.25,0,1),n("maskRange","Significance range",0.5,0,1),n("maskScale","Structure scale (px)",2,1,64,true),n("maskBackgroundLayers","Background layers",8,1,16,true),n("maskClipLow","Brightness clip low",0,-20,20),n("maskBackground","Mask background",0.25,0,1),n("maskSmoothness","Mask smoothness",2,0,64,true),n("maxIterations","Maximum iterations",1000,1,10000,true),n("tolerance","Tolerance",0.00002,0.00000001,0.01)];}
+   var dr4 = typeof GaiaDR4SPXPSDCatalog !== "undefined";
    return {
       multiscaleTGV:{process:"MultiscaleTGVDenoise",label:"MultiscaleTGVDenoise (PI 1.9.6)",fields:tgv(false)},
       finalTGV:{process:"MultiscaleTGVDenoise",label:"Final MultiscaleTGVDenoise (general mode)",fields:tgv(true)},
       pcc:{process:"PhotometricColorCalibration",icon:"CCDASTRO_PCC",label:"PCC",fields:[
          t("whiteReferenceName","White reference name","Average Spiral Galaxy"),n("whiteReferenceSr_JV","White reference r-V",-0.35230,-5,5),n("whiteReferenceJB_JV","White reference B-V",0.28594,-5,5),
-         b("autoCatalog","Automatic catalog",true),t("catalogId","Manual catalog ID","APASS"),t("serverURL","VizieR server","https://vizier.cds.unistra.fr/"),b("autoLimitMagnitude","Automatic limit magnitude",true),n("limitMagnitude","Limit magnitude",12,0,30),
-         b("neutralizeBackground","Neutralize background",true),n("backgroundLow","Background lower limit (sigma)",-2.8,-20,20),n("backgroundHigh","Background upper limit (sigma)",2,-20,20),b("generateGraphs","Generate graphs",true)]},
+         b("autoCatalog","Automatic catalog",true),t("catalogId","Manual catalog ID",dr4 ? "GaiaDR4PT_XPSD" : "APASS"),t("serverURL","VizieR server","https://vizier.cds.unistra.fr/"),b("autoLimitMagnitude","Automatic limit magnitude",true),n("limitMagnitude","Limit magnitude",12,0,30),
+         b("neutralizeBackground","Neutralize background",true),n("backgroundLow","Background lower limit (sigma)",-2.8,-20,20),n("backgroundHigh","Background upper limit (sigma)",2,-20,20),b("generateGraphs","Generate graphs",true)].concat(dr4 ? [
+         n("whiteReferenceDR4PT_B_V","Gaia DR4/PT white reference B-V",0.74486,-5,5),
+         n("whiteReferenceDR4PT_R_V","Gaia DR4/PT white reference R-V",-0.51203,-5,5)] : [])},
+      mlStarExtraction:{process:"MLStarExtraction",label:"MLStarExtraction",fields:[t("modelPath","Star extraction model (.xmlm)","","file"),n("noise","Noise reinjection",1,0,1)]},
       mlDenoise:{process:"MLDenoise",icon:"CCDASTRO_MLDenoise",label:"MLDenoise",fields:ml()},
       histogram:{process:"HistogramTransformation",icon:"CCDASTRO_HistogramStretch",label:"Histogram stretch",fields:histogram()},
       luminance:{process:"HistogramTransformation",icon:"CCDASTRO_LuminanceStretch",label:"Luminance histogram stretch",fields:histogram()},
@@ -750,6 +780,7 @@ function configuredNativeProcess(id, view)
    var p=createProcess(className);
    for(var i=0;i<definition.fields.length;++i){var f=definition.fields[i];
       if(["histogram","luminance","spfc","finalMLT"].indexOf(id)>=0 || f.key==="databaseFiles")continue;
+      if(id==="pcc" && f.key==="catalogId" && values.autoCatalog && p.catalogId==="GaiaDR4PT_XPSD")continue;
       var value=values[f.key];if(f.type==="enum"){value=eval(className+"."+value);if(typeof value!=="number")throw new Error("Installed "+definition.process+" does not support "+values[f.key]);}
       if(id==="mgc" && ["autoScaleFactors","edgeCorrection","edgeAggressiveness","allowMARSMosaics"].indexOf(f.key)>=0 && !propertyExists(p,f.key)) {
          if(value!==f.value)throw new Error("MGC option "+f.label+" requires PixInsight 1.9.6.");
@@ -761,7 +792,7 @@ function configuredNativeProcess(id, view)
       if(values.shadows===0&&values.midtones===0.5&&values.highlights===1)throw new Error("Set a real stretch in "+definition.label+" setup; current settings are identity.");
       p.H=[[0,0.5,1,0,1],[0,0.5,1,0,1],[0,0.5,1,0,1],[values.shadows,values.midtones,values.highlights,0,1],[0,0.5,1,0,1]];
    }
-   if(id==="mlDenoise"||id==="finalMLD"){if(!values.modelPath.trim()||!File.exists(values.modelPath))throw new Error("Choose an existing neural network model in "+definition.label+" setup.");}
+   if(id==="mlDenoise"||id==="finalMLD"||id==="mlStarExtraction"){if(!values.modelPath.trim()||!File.exists(values.modelPath))throw new Error("Choose an existing neural network model in "+definition.label+" setup.");}
    if(id==="pcc"){p.applyCalibration=true;}
    if(id==="multiscaleTGV"||id==="finalTGV"){
       requiredNativeProperty(p,"maskPreview",false);
@@ -795,9 +826,10 @@ function restoreNativeSettings(values)
 {
    var defaults=defaultNativeSettings(),copy=JSON.parse(JSON.stringify(values));
    for(var id in defaults){
-      if(!copy[id] && (id==="multiscaleTGV"||id==="finalTGV"||id==="autoDBE"))copy[id]=defaults[id];
+      if(!copy[id] && (id==="multiscaleTGV"||id==="finalTGV"||id==="autoDBE"||id==="mlStarExtraction"))copy[id]=defaults[id];
       if(!copy[id])throw new Error("Missing saved native settings "+id);
       if(id==="mgc")["autoScaleFactors","edgeCorrection","edgeAggressiveness","allowMARSMosaics"].forEach(function(key){if(copy.mgc[key]===undefined)copy.mgc[key]=defaults.mgc[key];});
+      if(id==="pcc")["whiteReferenceDR4PT_B_V","whiteReferenceDR4PT_R_V"].forEach(function(key){if(copy.pcc[key]===undefined && defaults.pcc[key]!==undefined)copy.pcc[key]=defaults.pcc[key];});
       if(id==="spfc" && copy[id].responseMode===undefined) {
          var old=copy[id];
          old.responseMode=!old.redFilterName&&!old.greenFilterName&&!old.blueFilterName&&(!old.deviceQECurveName||old.deviceQECurveName==="Sony IMX411/455/461/533/571")?"SonyOSC":"Custom";
@@ -877,7 +909,7 @@ function configureFinalDenoise()
 function installNativeControls(dialog)
 {
    nativeSettingsOwner=dialog;var box=new GroupBox(dialog.content);box.title="Native process setup (icons optional)";box.sizer=new HorizontalSizer;box.sizer.margin=8;box.sizer.spacing=8;
-   var options=[["pcc","colorCalibration","pcc","PCC setup..."],["mlDenoise","noiseReduction","mlDenoise","MLDenoise setup..."],["multiscaleTGV","noiseReduction","multiscaleTGV","MultiscaleTGV setup..."]],buttons=[];
+   var options=[["pcc","colorCalibration","pcc","PCC setup..."],["mlDenoise","noiseReduction","mlDenoise","MLDenoise setup..."],["multiscaleTGV","noiseReduction","multiscaleTGV","MultiscaleTGV setup..."],["mlStarExtraction","starSeparation","mlStarExtraction","MLStarExtraction setup..."]],buttons=[];
    for(var i=0;i<options.length;++i){var b=new PushButton(box);b.text=options[i][3];box.sizer.add(b);buttons.push(b);b.onClick=(function(id){return function(){configureNativeProcess(id);};})(options[i][0]);}
    var final=new PushButton(box);final.text="Final denoise setup...";final.onClick=configureFinalDenoise;box.sizer.add(final);
    dialog.nativeValues=function(){return JSON.parse(JSON.stringify(nativeSettings));};dialog.restoreNative=function(values){restoreNativeSettings(values);};
@@ -1108,6 +1140,14 @@ MultiscaleTGVAdapter.prototype.available=function(){try{this.configuredProcess()
 MultiscaleTGVAdapter.prototype.requirement=function(){try{this.configuredProcess();return "Native multiscale TGV settings ready; no model or icon required.";}catch(e){return errorMessage(e);}};
 MultiscaleTGVAdapter.prototype.execute=function(view){checkAbortRequested();var p=this.configuredProcess();logLine("Running MultiscaleTGVDenoise on "+view.fullId);if(!p.executeOn(view))throw new Error("MultiscaleTGVDenoise failed.");checkAbortRequested();};
 
+function configureMLStarExtraction(process, createStars)
+{
+   if (typeof process.modelPath !== "string" || !process.modelPath.trim() || !File.exists(process.modelPath))
+      throw new Error("Choose an existing MLStarExtraction model (.xmlm).");
+   requiredNativeProperty(process, "stars", createStars);
+   return process;
+}
+
 function MLDenoiseAdapter()
 {
    this.id = "mlDenoise";
@@ -1227,7 +1267,9 @@ var adapters = {
       ["SpectrophotometricColorCalibration"], function(p)
       {
          setFirstProperty(p, ["applyCalibration"], true);
-         setFirstProperty(p, ["catalogId"], "GaiaDR3SP");
+         // Let the build 1723 process select its native Gaia spectra catalog.
+         if (p.catalogId !== "GaiaSP")
+            setFirstProperty(p, ["catalogId"], "GaiaDR3SP");
          setFirstProperty(p, ["autoLimitMagnitude"], true);
          setFirstProperty(p, ["generateGraphs"], false);
       }),
@@ -1257,6 +1299,24 @@ var adapters = {
          setFirstProperty(p, ["stars"], true);
          setFirstProperty(p, ["unscreen"], false);
       }),
+
+   mlStarExtraction: {
+      id: "mlStarExtraction",
+      label: "MLStarExtraction",
+      available: function() {
+         try { configureMLStarExtraction(configuredNativeProcess(this.id), true); return true; }
+         catch (error) { return false; }
+      },
+      requirement: function() {
+         try { configureMLStarExtraction(configuredNativeProcess(this.id), true); return "MLStarExtraction settings are ready."; }
+         catch (error) { return errorMessage(error); }
+      },
+      execute: function(view) {
+         var process = configureMLStarExtraction(configuredNativeProcess(this.id), true);
+         if (!process.executeOn(view))
+            throw new Error("MLStarExtraction failed.");
+      }
+   },
 
    starNet2: new ProcessAdapter(
       "starNet2", "StarNet2", ["StarNet2"], function(p)
@@ -1298,7 +1358,7 @@ function defaultWorkflow()
          ["noiseXTerminator", "mlDenoise", "multiscaleTGV"], "noiseXTerminator",
          "Can run before separation or on the starless branch."),
       new WorkflowStep("starSeparation", "6. Star separation",
-         ["starXTerminator", "starNet2"], "starXTerminator",
+         ["starXTerminator", "starNet2", "mlStarExtraction"], "starXTerminator",
          "Creates starless and stars-only workflow branches.")
    ];
 }

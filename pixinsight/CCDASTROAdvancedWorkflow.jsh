@@ -136,6 +136,7 @@ function advancedToolInfo(tool) {
       StarXTerminator:{label:"StarXTerminator",kind:"stars"},
       MultiscaleTGVDenoise:{label:"MultiscaleTGVDenoise",kind:"noise",nativeKey:"multiscaleTGV"},
       MLDenoise:{label:"MLDenoise",kind:"noise",nativeKey:"mlDenoise"},
+      MLStarExtraction:{label:"MLStarExtraction",kind:"stars",nativeKey:"mlStarExtraction"},
       StarNet2:{label:"StarNet2",kind:"stars"},
       ACDNR:{label:"ACDNR",kind:"noise",nativeKey:"finalACDNR"},
       MultiscaleLinearTransform:{label:"MultiscaleLinearTransform",kind:"noise",nativeKey:"finalMLT"}
@@ -143,7 +144,7 @@ function advancedToolInfo(tool) {
    return definitions[tool]||null;
 }
 function advancedToolNames(scope) {
-   return ["BlurXTerminator","NoiseXTerminator","MLDenoise","MultiscaleTGVDenoise","StarXTerminator","StarNet2","ACDNR","MultiscaleLinearTransform"].filter(function(t){return scope!=="stretched"||!advancedToolInfo(t).linearOnly;});
+   return ["BlurXTerminator","NoiseXTerminator","MLDenoise","MultiscaleTGVDenoise","StarXTerminator","StarNet2","MLStarExtraction","ACDNR","MultiscaleLinearTransform"].filter(function(t){return scope!=="stretched"||!advancedToolInfo(t).linearOnly;});
 }
 function advancedIsStarRemoval(tool) {var d=advancedToolInfo(tool);return d&&d.kind==="stars";}
 function advancedDefaultToolConfig(tool) {
@@ -176,6 +177,7 @@ function advancedOtherProcessForPass(pass,scope) {
    if(d.nativeKey){
       if(pass.processIcon)p=advancedProcessIcon(pass.processIcon,pass.tool);
       else p=advancedWithToolConfig(pass,function(){return configuredNativeProcess(d.nativeKey);});
+      if(pass.tool==="MLStarExtraction")configureMLStarExtraction(p,scope==="linear");
       if(pass.tool==="MLDenoise"){
          if(typeof p.modelPath!=="string"||!p.modelPath.trim()||!File.exists(p.modelPath))throw new Error("Choose an existing MLDenoise model for this pass.");
          setFirstProperty(p,["noisePreview"],false);setFirstProperty(p,["maskPreview"],false);

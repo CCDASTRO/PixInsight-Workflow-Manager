@@ -5,10 +5,10 @@
       <p>Configurable post-processing workflows for integrated color master images.</p>
    </description>
    <platform os="all" arch="noarch" version="1.9.4:1.9.6">
-      <package fileName="CCDASTROWorkflowManager-1.10.1.zip" sha1="5217201d281a4db02ff4aa281dc76cb97ee0ccf9" type="script" releaseDate="20261115000926">
-         <title>CCDASTRO Workflow Manager 1.10.1</title>
+      <package fileName="CCDASTROWorkflowManager-1.10.2.zip" sha1="ae81cdbcb122c4a55d472e228bf8c83bdbe8eae2" type="script" releaseDate="20261208203138">
+         <title>CCDASTRO Workflow Manager 1.10.2</title>
          <description>
-            <p>v1.10.1 replaces AutoDBE icon settings with an editable setup dialog. Validated parameters are saved with the workflow; older saved settings receive defaults. Includes automatic radius/smoothing overrides, cancel and reset controls. No AutoDBE process icon is read or required.</p>
+            <p>PixInsight build 1723 adds Gaia DR4 plate solving and calibration support and optional MLStarExtraction.</p>
             <ul>
                <li>Scores are provisional heuristics. Widths are moment estimates, not fitted PSFs; true object SNR and calibration accuracy are not measured. Background variation is not penalized. Insufficient measurements leave the overall score unavailable. No new processing blocks.</li>
                <li>MultiscaleTGVDenoise is available for linear processing, ordered passes and general-mode final cleanup; no model or icon required.</li>
@@ -23,4 +23,4 @@
       </package>
    </platform>
 </xri>
-<Signature developerId="CCDASTRO" timestamp="2026-11-15T00:10:08.730Z" encoding="Base64">0QZFQMoJMg5YEQR5gnflrNKO7hCIV5GAbUcln+DO/hSe8rdMd6zoAEP/Bs6ol3Jo+gg+tb9XJxHAI4HvlouQCQ==</Signature>
+<Signature developerId="CCDASTRO" timestamp="2026-12-08T20:32:21.416Z" encoding="Base64">p9SOOi2Zlfat6XwsXKfGbT5ygSfUf9Rli/2vEYWgayOlKpIvxrwoTLwuAqq3QGh7dtN/fSlwFNCKHjH+KajvDQ==</Signature>

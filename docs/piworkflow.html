@@ -20,7 +20,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "CCDASTRO PixInsight Workflow Manager",
-    "softwareVersion": "1.10.2",
+    "softwareVersion": "1.10.3",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Windows, macOS, Linux",
     "url": "https://ccdastro.com/piworkflow.html",
@@ -160,8 +160,8 @@
   <div class="layout">
     <nav class="toc" aria-label="On this page"><strong>On this page</strong><div id="toc"></div></nav>
     <main id="content">
-<h1 id="ccdastro-pixinsight-workflow-manager-v1.10.2">CCDASTRO PixInsight Workflow Manager v1.10.2</h1>
-<p><a href="https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.2/CCDASTROWorkflowManager-1.10.2-source.zip">Download the v1.10.2 source ZIP</a>. This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.</p>
+<h1 id="ccdastro-pixinsight-workflow-manager-v1.10.3">CCDASTRO PixInsight Workflow Manager v1.10.3</h1>
+<p><a href="https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.3/CCDASTROWorkflowManager-1.10.3-source.zip">Download the v1.10.3 source ZIP</a>. This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.</p>
 <p>A configurable PixInsight workflow for integrated linear color images or separate
 registered LRGB masters. Choose processing tools and review stretching, masks and
 finishing adjustments before applying them.</p>
@@ -227,7 +227,7 @@ not prove registration. Later processing cannot recover clipped or missing detai
 <li><strong>Plate solving.</strong> Uses the signed PJSR ImageSolver 6.7 engine. When a local Gaia DR4 or DR4/SP catalog is configured, the workflow selects it for both seeded and blind solves. Configure a matching Gaia astrometric index for blind solving and retain the actual capture date.</li>
 <li><strong>Color and flux calibration.</strong> Configure Gaia DR4/SP for SPCC and SPFC. PCC is an optional color-calibration choice using Gaia DR4/PT in automatic mode. Its Gaia white-reference indices are available in PCC Setup.</li>
 <li><strong>Star separation.</strong> Choose MLStarExtraction in Star separation or add it to Ordered Passes. Select the downloaded MLStarExtraction model in Setup. Linear separation produces a starless image and a stars-only branch. Post-stretch passes produce a starless result. MLDenoise uses its own model. PixInsight manages the available GPU devices for both processes.</li>
-<li><strong>Before opening the manager.</strong> Use Blink to review and reject unsuitable subframes. WBPP 3.3.0 can correct local-normalization reference gradients when using integrated references and a suitable gradient reference. WBPP can use configured MARS data or a plate-solved, flux-calibrated reference image. Inspect the integrated master before applying post-processing gradient correction.</li>
+<li><strong>Before opening the manager.</strong> On build 1725, Blink can sort by measurements, detect trails and display raw OSC frames in color. Use it to review suggested rejections. WBPP 3.3.0 and later can correct local-normalization reference gradients when using integrated references and a suitable gradient reference. WBPP can use configured MARS data or a plate-solved, flux-calibrated reference image. Inspect the integrated master before applying post-processing gradient correction.</li>
 <li><strong>Other PixInsight tools.</strong> ExoplanetAnalysis, AperturePhotometry, PhotometricAnalysis, and SkyChartGenerator are available independently for photometry and charting.</li>
 </ul>
 <h2 id="build-1718-additions">Build 1718 additions</h2>
@@ -505,7 +505,15 @@ Confirm suitable MARS coverage and preprocessing metadata before processing.</li
 </ol>
 <p>Moved a database? Update its path in MGC setup. Settings and paths are remembered
 when enabled. For icon overrides, update the icon itself after moving files.
-Preflight checks process availability, selected paths, MARS mode and astrometry
+For a linear dual narrowband RGB master on build 1725 or later, enable
+<strong>Dual narrowband (H-alpha / O III)</strong> in <strong>MGC / MARS database</strong>. Enter the
+filter's H-alpha and O III bandwidths in nm and add MARS files with both
+passbands covering the target. The workflow maps H-alpha to red and O III to
+green and blue in SPFC and MGC. Review the camera QE setting in SPFC Setup.
+The option is off by default. If WBPP 3.4.0 already corrected the integration
+through its dual narrowband local-normalization option, inspect the master
+before applying a second correction.</p>
+<p>Preflight checks process availability, selected paths, MARS mode and astrometry
 or solver setup. It cannot certify catalog contents, sky coverage, filter
 suitability or preprocessing provenance; native processes check those at execution.
 Errors stop processing without applying a fallback correction.</p>
@@ -1011,6 +1019,8 @@ with execution and storage details in the <a href="SECURITY-AND-DEPENDENCIES.md"
 <p>External tools retain their own installation, licensing and model requirements. Inclusion in this credits list does not imply endorsement by their authors. Detailed notices for the included AutoDBE adaptation and other dependencies are in <a href="THIRD-PARTY-NOTICES.md">Third-party notices</a>.</p>
 <p><a id="revision-history"></a></p>
 <h2 id="changelog">Changelog</h2>
+<h3 id="v1.10.3">v1.10.3</h3>
+<p>Adds opt-in dual narrowband MGC for linear RGB masters on PixInsight 1.9.6 build 1725 or later. Native build 1725 testing verified ImageSolver 6.7.1 seeded and blind solves with Gaia DR4/SP, PCC and SPCC execution, and a dual narrowband SPFC and MARS gradient correction run.</p>
 <h3 id="v1.10.2">v1.10.2</h3>
 <p>Adds the signed PJSR ImageSolver integration and Gaia DR4 selection, Gaia DR4/PT PCC settings, and MLStarExtraction in standard and ordered processing. On Windows build 1723, native tests produced DR4/SP seeded and blind solutions, completed PCC, SPCC and SPFC, ran MLDenoise and produced both MLStarExtraction branches. All 39 regression suites pass.</p>
 <h3 id="v1.10.1">v1.10.1</h3>

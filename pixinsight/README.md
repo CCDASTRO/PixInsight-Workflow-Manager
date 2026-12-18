@@ -1,4 +1,4 @@
-# CCDASTRO Workflow Manager v1.10.2
+# CCDASTRO Workflow Manager v1.10.3
 
 See the [current workflow guide](../README.md) for installation, supported tools, setup and usage.
 

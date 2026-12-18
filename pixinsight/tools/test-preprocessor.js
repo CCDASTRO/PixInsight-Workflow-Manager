@@ -14,5 +14,5 @@ function version(build){let active=true,result;const stack=[];for(const line of 
 for(const [build,expected] of [[1693,'6.4.2'],[1701,'6.4.2'],[1702,'6.5.0'],[1706,'6.5.0'],[1707,'6.6.0'],[1713,'6.6.0'],[1717,'6.6.0'],[1718,'6.6.1']])assert.equal(version(build),expected);
 assert.equal(version(1723),undefined);
 assert.match(source,/#ifgteq __PI_BUILD__ 1723[\s\S]*?#include <pjsr\/astrometry\/ImageSolverEngine\.js>\r?\n#else/);
-assert.match(source,/#define VERSION "1\.10\.2"/);
+assert.match(source,/#define VERSION "1\.10\.3"/);
 console.log('PASS PJSR directive syntax, balanced branches, and solver version build boundaries');

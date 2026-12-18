@@ -42,7 +42,7 @@
 #undef TITLE
 #endif
 #define TITLE "CCDASTRO Workflow Manager"
-#define VERSION "1.10.2"
+#define VERSION "1.10.3"
 #include "CCDASTROAdvancedWorkflow.jsh"
 
 var WORKFLOW_STATE_KEY = SETTINGS_MODULE + "/LastWorkflowState";
@@ -714,7 +714,7 @@ function nativeControlDefinitions()
          b("overrideSmoothing","Override automatic smoothing",false),n("smoothing","Smoothing",0.25,0,1),
          b("enableSimplifiedInitialModelling","Simplified initial modelling",true),b("rigidlyFixCornerPoints","Fix corner points",false),
          n("polynomialDegree","Initial polynomial degree",1,1,6,true),e("correctionType","Correction","Subtract",[["Subtract","Subtraction"],["Divide","Division"]])]},
-      mgc:{process:"MultiscaleGradientCorrection",icon:"CCDASTRO_MGC",label:"MGC / MARS database",fields:[t("databaseFiles","MARS database files (one per line)","","files"),t("grayMARSFilter","Gray MARS filter","L"),t("redMARSFilter","Red MARS filter","R"),t("greenMARSFilter","Green MARS filter","G"),t("blueMARSFilter","Blue MARS filter","B"),n("gradientScale","Gradient scale (px)",1024,32,65536,true),n("structureSeparation","Structure separation",3,0,16,true),n("modelSmoothness","Model smoothness",1,0,100),b("enforceFieldLimits","Enforce field limits",true),b("autoScaleFactors","Automatic scale factors (PI 1.9.6)",false),b("edgeCorrection","Edge correction (PI 1.9.6)",false),n("edgeAggressiveness","Edge aggressiveness",2,1,3,true),b("allowMARSMosaics","Allow MARS reference mosaics (fallback)",false)]},
+      mgc:{process:"MultiscaleGradientCorrection",icon:"CCDASTRO_MGC",label:"MGC / MARS database",fields:[b("dualNarrowbandMode","Dual narrowband (H-alpha / O III, build 1725+)",false),n("haBandwidth","H-alpha bandwidth (nm)",0,0,100),n("oiiiBandwidth","O III bandwidth (nm)",0,0,100),t("databaseFiles","MARS database files (one per line)","","files"),t("grayMARSFilter","Gray MARS filter","L"),t("redMARSFilter","Red MARS filter","R"),t("greenMARSFilter","Green MARS filter","G"),t("blueMARSFilter","Blue MARS filter","B"),n("gradientScale","Gradient scale (px)",1024,32,65536,true),n("structureSeparation","Structure separation",3,0,16,true),n("modelSmoothness","Model smoothness",1,0,100),b("enforceFieldLimits","Enforce field limits",true),b("autoScaleFactors","Automatic scale factors (PI 1.9.6)",false),b("edgeCorrection","Edge correction (PI 1.9.6)",false),n("edgeAggressiveness","Edge aggressiveness",2,1,3,true),b("allowMARSMosaics","Allow MARS reference mosaics (fallback)",false)]},
       finalNoiseX:{process:"NoiseXTerminator",label:"Final NoiseXTerminator",fields:[n("denoise","Denoise strength (0-1)",0.25,0,1),n("detail","Detail",0.15,0,1),n("iterations","Iterations",2,1,10,true)]},
       finalMLD:{process:"MLDenoise",label:"Final MLDenoise",fields:ml()},
       finalACDNR:{process:"ACDNR",label:"Final ACDNR",fields:[b("applyToLightness","Denoise lightness",true),b("applyToChrominance","Denoise chrominance",true),n("sigmaL","Lightness standard deviation",1.5,0.1,10),n("sigmaC","Chrominance standard deviation",2,0.1,10),n("amountL","Lightness amount",0.5,0,1),n("amountC","Chrominance amount",0.5,0,1),n("iterationsL","Lightness iterations",1,1,10,true),n("iterationsC","Chrominance iterations",1,1,10,true)]},
@@ -768,7 +768,7 @@ function spfcResponseSettings(values, isColor) {
    }
    return selected;
 }
-function configuredNativeProcess(id, view)
+function configuredNativeProcess(id, view, dualNarrowband)
 {
    var definition=nativeControlDefinitions()[id],values=nativeSettings[id];
    if(!definition)throw new Error("Unknown workflow process "+id);
@@ -779,9 +779,13 @@ function configuredNativeProcess(id, view)
    if(id==="pcc" && values.serverURL.trim().toLowerCase().indexOf("https://")!==0) throw new Error("PCC catalog server must use HTTPS.");
    var p=createProcess(className);
    for(var i=0;i<definition.fields.length;++i){var f=definition.fields[i];
-      if(["histogram","luminance","spfc","finalMLT"].indexOf(id)>=0 || f.key==="databaseFiles")continue;
+      if(["histogram","luminance","spfc","finalMLT"].indexOf(id)>=0 || ["databaseFiles","haBandwidth","oiiiBandwidth"].indexOf(f.key)>=0)continue;
       if(id==="pcc" && f.key==="catalogId" && values.autoCatalog && p.catalogId==="GaiaDR4PT_XPSD")continue;
       var value=values[f.key];if(f.type==="enum"){value=eval(className+"."+value);if(typeof value!=="number")throw new Error("Installed "+definition.process+" does not support "+values[f.key]);}
+      if(id==="mgc" && f.key==="dualNarrowbandMode" && !propertyExists(p,f.key)){
+         if(value)throw new Error("Dual narrowband MGC requires PixInsight build 1725 or later and an updated MultiscaleProcessing module.");
+         continue;
+      }
       if(id==="mgc" && ["autoScaleFactors","edgeCorrection","edgeAggressiveness","allowMARSMosaics"].indexOf(f.key)>=0 && !propertyExists(p,f.key)) {
          if(value!==f.value)throw new Error("MGC option "+f.label+" requires PixInsight 1.9.6.");
          continue;
@@ -807,15 +811,32 @@ function configuredNativeProcess(id, view)
       var response=spfcResponseSettings(values,isColor);
       var curves=nativeFilterLibrary(values.library),mapping=[["deviceQECurveName","deviceQECurve","Q"],["grayFilterName","grayFilterTrCurve","L"],["redFilterName","redFilterTrCurve","R"],["greenFilterName","greenFilterTrCurve","G"],["blueFilterName","blueFilterTrCurve","B"]];
       for(var c=0;c<mapping.length;++c){var pair=mapping[c],curve=null;
+         if(dualNarrowband && pair[2]!=="Q")continue;
          if((isColor && pair[2]==="L") || (!isColor && ["R","G","B"].indexOf(pair[2])>=0))continue;
          for(var j=0;j<curves.length;++j)if(curves[j].name===response[pair[0]]&&(curves[j].channel===pair[2]||(pair[2]==="L"&&curves[j].channel==="PAN"))){curve=curves[j];break;}
          if(!curve)throw new Error("Select a valid SPFC response for "+pair[0]+" (requested: "+response[pair[0]]+"). Check the camera response preset and installed filter library.");requiredNativeProperty(p,pair[0],curve.name);requiredNativeProperty(p,pair[1],curve.data);}
-      p.narrowbandMode=false;for(var k=6;k<definition.fields.length;++k){var f=definition.fields[k];if(f.key!=="responseMode")requiredNativeProperty(p,f.key,values[f.key]);}
+      p.narrowbandMode=!!dualNarrowband;
+      if(dualNarrowband){
+         var mgc=nativeSettings.mgc;
+         if(!mgc.haBandwidth || !mgc.oiiiBandwidth)
+            throw new Error("Enter the H-alpha and O III filter bandwidths in MGC setup, or use a configured narrowband SPFC icon.");
+         ["red","green","blue"].forEach(function(channel){
+            var ha=channel==="red";
+            requiredNativeProperty(p,channel+"FilterWavelength",ha?656.3:500.7);
+            requiredNativeProperty(p,channel+"FilterBandwidth",ha?mgc.haBandwidth:mgc.oiiiBandwidth);
+         });
+      }
+      for(var k=6;k<definition.fields.length;++k){var f=definition.fields[k];if(f.key!=="responseMode")requiredNativeProperty(p,f.key,values[f.key]);}
    }
    if(id==="mgc"){
       var paths=values.databaseFiles.split(/\r?\n/).map(function(s){return s.trim();}).filter(function(s){return s.length>0;});
       if(!paths.length)throw new Error("Add MARS database files in MGC setup.");for(var k=0;k<paths.length;++k)if(!File.exists(paths[k]))throw new Error("MARS database file missing: "+paths[k]);
       requiredNativeProperty(p,"marsDatabaseFiles",paths.map(function(path){return [true,path];}));p.useMARSDatabase=true;p.command="";p.showGradientModel=false;
+      if(values.dualNarrowbandMode){
+         requiredNativeProperty(p,"redMARSFilter","Ha");
+         requiredNativeProperty(p,"greenMARSFilter","OIII");
+         requiredNativeProperty(p,"blueMARSFilter","OIII");
+      }
    }
    if(id==="finalMLT"){
       var layers=p.layers;for(var k=0;k<layers.length;++k){layers[k][1]=false;layers[k][3]=k<values.noiseLayers;layers[k][4]=values.threshold;layers[k][5]=values.amount;layers[k][6]=values.iterations;}p.layers=layers;p.linear=false;
@@ -828,7 +849,7 @@ function restoreNativeSettings(values)
    for(var id in defaults){
       if(!copy[id] && (id==="multiscaleTGV"||id==="finalTGV"||id==="autoDBE"||id==="mlStarExtraction"))copy[id]=defaults[id];
       if(!copy[id])throw new Error("Missing saved native settings "+id);
-      if(id==="mgc")["autoScaleFactors","edgeCorrection","edgeAggressiveness","allowMARSMosaics"].forEach(function(key){if(copy.mgc[key]===undefined)copy.mgc[key]=defaults.mgc[key];});
+      if(id==="mgc")["dualNarrowbandMode","haBandwidth","oiiiBandwidth","autoScaleFactors","edgeCorrection","edgeAggressiveness","allowMARSMosaics"].forEach(function(key){if(copy.mgc[key]===undefined)copy.mgc[key]=defaults.mgc[key];});
       if(id==="pcc")["whiteReferenceDR4PT_B_V","whiteReferenceDR4PT_R_V"].forEach(function(key){if(copy.pcc[key]===undefined && defaults.pcc[key]!==undefined)copy.pcc[key]=defaults.pcc[key];});
       if(id==="spfc" && copy[id].responseMode===undefined) {
          var old=copy[id];
@@ -848,8 +869,9 @@ function configureNativeProcess(id)
    var d=new Dialog;d.windowTitle=definition.label+" workflow setup";
    var root=new VerticalSizer;root.margin=10;root.spacing=8;d.sizer=root;
    var override=new CheckBox(d);override.text="Use "+(definition.icon||"")+" icon override (optional)";override.checked=current.useIcon;override.visible=!!definition.icon;root.add(override);
-   var hint=new Label(d);hint.wordWrapping=true;hint.text=id==="autoDBE"?"Configure the included AutoDBE 1.6 engine. Settings are saved with this workflow. Sample radius and smoothing use automatic values unless their overrides are enabled. Processing uses the workflow copy and discards model images. CC BY-NC 4.0 (noncommercial use).":id==="spfc"?"Sony color-camera presets configure the built-in sensor responses automatically; no separate RGB filters are required. Choose UV/IR cut only when present in your optical path. Presets use Ideal QE because the sensor curves already include QE. Disabled manual fields are ignored. Custom / monochrome mode uses manual responses; gray is only used for grayscale images. Narrowband uses an advanced icon override.":id==="pcc"?"White-reference color indices must match the named reference. Native defaults use Average Spiral Galaxy. Automatic catalog/limit options take precedence over manual values.":"Set workflow inputs below. Advanced parameters retain installed native defaults. Save settings does not apply the process to an image.";root.add(hint);
+   var hint=new Label(d);hint.wordWrapping=true;hint.text=id==="autoDBE"?"Configure the included AutoDBE 1.6 engine. Settings are saved with this workflow. Sample radius and smoothing use automatic values unless their overrides are enabled. Processing uses the workflow copy and discards model images. CC BY-NC 4.0 (noncommercial use).":id==="spfc"?"Sony color-camera presets configure the built-in sensor responses automatically; no separate RGB filters are required. Choose UV/IR cut only when present in your optical path. Presets use Ideal QE because the sensor curves already include QE. Disabled manual fields are ignored. Custom / monochrome mode uses manual responses; gray is only used for grayscale images. Dual narrowband MGC uses the selected QE and the bandwidths entered in MGC setup.":id==="pcc"?"White-reference color indices must match the named reference. Native defaults use Average Spiral Galaxy. Automatic catalog/limit options take precedence over manual values.":"Set workflow inputs below. Advanced parameters retain installed native defaults. Save settings does not apply the process to an image.";root.add(hint);
    var scroll=new ScrollBox(d);scroll.setMinSize(650,400);var content=new Control(scroll.viewport);content.sizer=new VerticalSizer;content.sizer.margin=8;content.sizer.spacing=6;var controls={},curves=null;
+   if(id==="mgc")hint.text="For a linear dual narrowband RGB master, enter the filter bandwidths and add MARS reference files with H-alpha and O III coverage. H-alpha is mapped to red, and O III to green and blue.";
    if(id==="spfc"){try{curves=nativeFilterLibrary(current.library);}catch(e){curves=[];}}
    function addField(f){var row=new HorizontalSizer;row.spacing=8;var label=new Label(content);label.text=f.label+":";label.minWidth=235;row.add(label);var c;
       if(f.type==="boolean"){c=new CheckBox(content);c.checked=current[f.key];}
@@ -881,9 +903,15 @@ function configureNativeProcess(id)
       var automatic=id==="spfc"&&controls.responseMode.control.values[controls.responseMode.control.currentItem]!=="Custom";
       var manualCurve=id==="spfc"&&controls[key].field.type.indexOf("curve")===0;
       var autoDBEDisabled=id==="autoDBE"&&((key==="defaultSampleRadius"&&!controls.overrideSampleRadius.control.checked)||(key==="smoothing"&&!controls.overrideSmoothing.control.checked));
-      controls[key].control.enabled=!override.checked&&!(automatic&&manualCurve)&&!autoDBEDisabled;
+      var mgcDisabled=false;
+      if(id==="mgc"){
+         var dual=controls.dualNarrowbandMode.control.checked;
+         mgcDisabled=(["haBandwidth","oiiiBandwidth"].indexOf(key)>=0 && !dual) ||
+                     (["grayMARSFilter","redMARSFilter","greenMARSFilter","blueMARSFilter"].indexOf(key)>=0 && dual);
+      }
+      controls[key].control.enabled=!override.checked&&!(automatic&&manualCurve)&&!autoDBEDisabled&&!mgcDisabled;
       if(controls[key].browse)controls[key].browse.enabled=!override.checked;
-   }}override.onCheck=refresh;if(id==="autoDBE"){controls.overrideSampleRadius.control.onCheck=refresh;controls.overrideSmoothing.control.onCheck=refresh;}if(id==="spfc")controls.responseMode.control.onItemSelected=refresh;refresh();
+   }}override.onCheck=refresh;if(id==="autoDBE"){controls.overrideSampleRadius.control.onCheck=refresh;controls.overrideSmoothing.control.onCheck=refresh;}if(id==="spfc")controls.responseMode.control.onItemSelected=refresh;if(id==="mgc")controls.dualNarrowbandMode.control.onCheck=refresh;refresh();
    var buttons=new HorizontalSizer;buttons.spacing=8;buttons.addStretch();
    var defaults=new PushButton(d);defaults.text="Reset tool defaults";defaults.onClick=function(){for(var key in controls){var item=controls[key],f=item.field,c=item.control;if(f.type==="boolean")c.checked=f.value;else if(f.type==="integer")c.value=f.value;else if(f.type==="enum"||f.type.indexOf("curve")===0)c.currentItem=Math.max(0,c.values.indexOf(f.value));else c.text=String(f.value);}override.checked=false;if(id==="spfc")reloadSPFC();refresh();};buttons.add(defaults);
    var save=new PushButton(d);save.text="Save settings";save.onClick=function(){try{var v={useIcon:override.checked};for(var key in controls){var item=controls[key],c=item.control,f=item.field;v[key]=f.type==="boolean"?c.checked:f.type==="integer"?c.value:f.type==="number"?Number(c.text.trim()):f.type==="enum"||f.type.indexOf("curve")===0?c.values[c.currentItem]:c.text.trim();if(f.type==="number"&&!c.text.trim())throw new Error("Enter "+f.label);}
@@ -927,7 +955,13 @@ function MGCAdapter()
 
 MGCAdapter.prototype.loadIcons = function(view)
 {
-   var result = {spfc:configuredNativeProcess("spfc",view),mgc:configuredNativeProcess("mgc")};
+   var mgc = configuredNativeProcess("mgc");
+   var dualNarrowband = propertyExists(mgc,"dualNarrowbandMode") && mgc.dualNarrowbandMode;
+   if (dualNarrowband && view && view.image && !view.image.isColor)
+      throw new Error("Dual narrowband MGC requires a linear RGB image with H-alpha in red and O III in green and blue.");
+   var result = {spfc:configuredNativeProcess("spfc",view,dualNarrowband),mgc:mgc};
+   if (dualNarrowband && !result.spfc.narrowbandMode)
+      throw new Error("Enable narrowband mode and configure H-alpha/O III in the CCDASTRO_SPFC override.");
    if (propertyExists(result.mgc, "command") && result.mgc.command !== "")
       throw new Error("CCDASTRO_MGC must be a gradient-correction instance, not a database-management command.");
    if (propertyExists(result.mgc, "useMARSDatabase") && !result.mgc.useMARSDatabase)

@@ -1,6 +1,6 @@
-# CCDASTRO PixInsight Workflow Manager v1.10.2
+# CCDASTRO PixInsight Workflow Manager v1.10.3
 
-[Download the v1.10.2 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.2/CCDASTROWorkflowManager-1.10.2-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
+[Download the v1.10.3 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.3/CCDASTROWorkflowManager-1.10.3-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
 
 A configurable PixInsight workflow for integrated linear color images or separate
 registered LRGB masters. Choose processing tools and review stretching, masks and
@@ -79,7 +79,7 @@ Validate and Run now report an advisory **overall quality score alongside data i
 - **Plate solving.** Uses the signed PJSR ImageSolver 6.7 engine. When a local Gaia DR4 or DR4/SP catalog is configured, the workflow selects it for both seeded and blind solves. Configure a matching Gaia astrometric index for blind solving and retain the actual capture date.
 - **Color and flux calibration.** Configure Gaia DR4/SP for SPCC and SPFC. PCC is an optional color-calibration choice using Gaia DR4/PT in automatic mode. Its Gaia white-reference indices are available in PCC Setup.
 - **Star separation.** Choose MLStarExtraction in Star separation or add it to Ordered Passes. Select the downloaded MLStarExtraction model in Setup. Linear separation produces a starless image and a stars-only branch. Post-stretch passes produce a starless result. MLDenoise uses its own model. PixInsight manages the available GPU devices for both processes.
-- **Before opening the manager.** Use Blink to review and reject unsuitable subframes. WBPP 3.3.0 can correct local-normalization reference gradients when using integrated references and a suitable gradient reference. WBPP can use configured MARS data or a plate-solved, flux-calibrated reference image. Inspect the integrated master before applying post-processing gradient correction.
+- **Before opening the manager.** On build 1725, Blink can sort by measurements, detect trails and display raw OSC frames in color. Use it to review suggested rejections. WBPP 3.3.0 and later can correct local-normalization reference gradients when using integrated references and a suitable gradient reference. WBPP can use configured MARS data or a plate-solved, flux-calibrated reference image. Inspect the integrated master before applying post-processing gradient correction.
 - **Other PixInsight tools.** ExoplanetAnalysis, AperturePhotometry, PhotometricAnalysis, and SkyChartGenerator are available independently for photometry and charting.
 
 ## Build 1718 additions
@@ -331,6 +331,15 @@ the current linear master; there is no automatic fallback to another gradient to
 
 Moved a database? Update its path in MGC setup. Settings and paths are remembered
 when enabled. For icon overrides, update the icon itself after moving files.
+For a linear dual narrowband RGB master on build 1725 or later, enable
+**Dual narrowband (H-alpha / O III)** in **MGC / MARS database**. Enter the
+filter's H-alpha and O III bandwidths in nm and add MARS files with both
+passbands covering the target. The workflow maps H-alpha to red and O III to
+green and blue in SPFC and MGC. Review the camera QE setting in SPFC Setup.
+The option is off by default. If WBPP 3.4.0 already corrected the integration
+through its dual narrowband local-normalization option, inspect the master
+before applying a second correction.
+
 Preflight checks process availability, selected paths, MARS mode and astrometry
 or solver setup. It cannot certify catalog contents, sky coverage, filter
 suitability or preprocessing provenance; native processes check those at execution.
@@ -863,6 +872,10 @@ External tools retain their own installation, licensing and model requirements. 
 <a id="revision-history"></a>
 
 ## Changelog
+
+### v1.10.3
+
+Adds opt-in dual narrowband MGC for linear RGB masters on PixInsight 1.9.6 build 1725 or later. Native build 1725 testing verified ImageSolver 6.7.1 seeded and blind solves with Gaia DR4/SP, PCC and SPCC execution, and a dual narrowband SPFC and MARS gradient correction run.
 
 ### v1.10.2
 

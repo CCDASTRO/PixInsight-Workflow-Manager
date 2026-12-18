@@ -27,3 +27,22 @@ console.log('Independent TGV ordered passes and stretched general-mode enforceme
 
 vm.runInContext(source.slice(source.indexOf('function configuredFinalDenoise('),source.indexOf('function buildFinishingCandidate(')),ctx);ctx.nativeSettings.finalDenoise.tool='MultiscaleTGVDenoise';const cleanup=ctx.configuredFinalDenoise();assert.equal(cleanup.processId(),'MultiscaleTGVDenoise');assert.equal(cleanup.deepSky,false);assert.equal(cleanup.maskPreview,false);
 console.log('Final review accepts TGV and enforces general mode.');
+
+ctx.createProcess = name => ({
+   ...realCreate(name),
+   ...(name === 'MultiscaleGradientCorrection' ? { dualNarrowbandMode: false } : {})
+});
+const dualOptions = { dualNarrowbandMode: true, haBandwidth: 7, oiiiBandwidth: 3 };
+Object.assign(ctx.nativeSettings.mgc, dualOptions);
+const dualMGC = ctx.configuredNativeProcess('mgc');
+assert.equal(dualMGC.dualNarrowbandMode, true);
+assert.deepEqual([dualMGC.redMARSFilter, dualMGC.greenMARSFilter, dualMGC.blueMARSFilter], ['Ha', 'OIII', 'OIII']);
+ctx.createProcess = realCreate;
+assert.throws(() => ctx.configuredNativeProcess('mgc'), /build 1725/);
+const oldProfile = JSON.parse(JSON.stringify(ctx.nativeSettings));
+for (const key of Object.keys(dualOptions)) delete oldProfile.mgc[key];
+ctx.restoreNativeSettings(oldProfile);
+assert.equal(ctx.nativeSettings.mgc.dualNarrowbandMode, false);
+assert.equal(ctx.nativeSettings.mgc.haBandwidth, 0);
+assert.equal(ctx.nativeSettings.mgc.oiiiBandwidth, 0);
+console.log('Dual narrowband MARS mapping, older-build rejection, and profile migration passed.');

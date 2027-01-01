@@ -2,7 +2,7 @@
 param(
     [Parameter()]
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string] $Version = '1.10.3',
+    [string] $Version = '1.10.4',
 
     # Explicit release ceiling: do not advertise compatibility with future releases.
     [Parameter()]
@@ -151,7 +151,7 @@ $manifest = @"
     <package fileName="$packageName" sha1="$sha1" type="script" releaseDate="$releaseDate">
       <title>CCDASTRO Workflow Manager $Version</title>
       <description>
-        <p>Optional dual narrowband MGC for linear RGB on PixInsight build 1725 or later. ImageSolver and Gaia DR4 tested on build 1725.</p>
+        <p>Local Contrast Review adds native LocalContrastTransformation, and optional linear HDR now runs before stretching. Both features were verified on PixInsight 1.9.6 build 1730 and require build 1727 or later.</p>
         <ul>
           <li>Scores are provisional heuristics. Widths are moment estimates, not fitted PSFs; true object SNR and calibration accuracy are not measured. Background variation is not penalized. Insufficient measurements leave the overall score unavailable. No new processing blocks.</li>
           <li>MultiscaleTGVDenoise is available for linear processing, ordered passes and general-mode final cleanup; no model or icon required.</li>

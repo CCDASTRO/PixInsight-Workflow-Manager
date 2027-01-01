@@ -42,7 +42,7 @@
 #undef TITLE
 #endif
 #define TITLE "CCDASTRO Workflow Manager"
-#define VERSION "1.10.3"
+#define VERSION "1.10.4"
 #include "CCDASTROAdvancedWorkflow.jsh"
 
 var WORKFLOW_STATE_KEY = SETTINGS_MODULE + "/LastWorkflowState";
@@ -171,6 +171,7 @@ function captureWorkflowState(dialog, resumeAfterCrop)
       starsStretch: dialog.starsStretch.currentItem,
       finalStretch: dialog.finalStretch.currentItem,
       hdrEnabled: dialog.hdrEnabled.checked,
+      linearHDREnabled: !!(dialog.linearHDREnabled && dialog.linearHDREnabled.checked),
       combinedHDREnabled: dialog.combinedHDREnabled.checked,
       adaptiveEnabled: dialog.adaptiveEnabled.checked,
       finishingEnabled: dialog.finishingEnabled.checked,
@@ -283,6 +284,7 @@ function restoreWorkflowState(dialog)
       if (finiteNumber(state.starBrightness) && state.starBrightness >= 0 && state.starBrightness <= 100)
          dialog.starBrightness.value = state.starBrightness;
       dialog.hdrEnabled.checked = state.hdrEnabled === true;
+      if (dialog.linearHDREnabled) dialog.linearHDREnabled.checked = dialog.linearHDREnabled.enabled && state.linearHDREnabled === true;
       dialog.combinedHDREnabled.checked = state.combinedHDREnabled === true;
       dialog.adaptiveEnabled.checked = state.adaptiveEnabled === true;
       dialog.finishingEnabled.checked = state.finishingEnabled !== false;
@@ -365,6 +367,7 @@ function resetWorkflowControls(dialog)
    dialog.finalStretch.currentItem = 1;
    dialog.recombine.checked = true;
    dialog.hdrEnabled.checked = false;
+   if (dialog.linearHDREnabled) dialog.linearHDREnabled.checked = false;
    dialog.combinedHDREnabled.checked = false;
    dialog.adaptiveEnabled.checked = false;
    dialog.finishingEnabled.checked = true;
@@ -1931,6 +1934,8 @@ PreflightValidator.prototype.validate = function()
       result.errors.push("Use either the final recombined stretch or the advanced branch stretches, not both.");
    if (this.dialog.starReduction.checked && !this.dialog.recombine.checked && !advancedWorkflowSettings.saveBoth)
       result.errors.push("Bill Blanshan star reduction requires automatic branch recombination.");
+   if (this.dialog.linearHDREnabled && this.dialog.linearHDREnabled.checked && !linearHDRAvailable())
+      result.errors.push("Linear HDR requires PixInsight build 1727 or later and an updated HDRMultiscaleTransform process.");
    if ((this.dialog.hdrEnabled && this.dialog.hdrEnabled.checked) ||
        (this.dialog.combinedHDREnabled && this.dialog.combinedHDREnabled.checked))
    {
@@ -2331,7 +2336,7 @@ function installLRGBInputs(dialog)
    dialog.lrgbRegistered.text = "I confirm all selected masters are linear, registered and share the same crop";
    box.sizer.add(dialog.lrgbRegistered);
    dialog.luminancePreparation = new CheckBox(dialog.content);
-   dialog.luminancePreparation.text = "Review luminance preparation: stretch, HDR, local contrast (LHE) and masked blends";
+   dialog.luminancePreparation.text = "Review luminance preparation: stretch, HDR, local contrast and masked blends";
    dialog.luminancePreparation.checked = false;
    dialog.luminancePreparation.toolTip = "Optional session-only reviews on an L copy, before LRGB. Blend sources and masks must already be registered and open.";
    box.sizer.add(dialog.luminancePreparation);
@@ -2609,9 +2614,9 @@ function prepareLRGBLuminance(view, rgb)
    }
    var stretchSetup=new PushButton(options);stretchSetup.text="L stretch setup...";stretchSetup.onClick=function(){configureNativeProcess("luminance");};
    var hdr = check("Review HDR on luminance");
-   var lhe = check("Review local contrast (LHE) on luminance - multiple passes");
+   var lhe = check("Review local contrast on luminance - multiple passes");
    var blends = check("Review masked source blends (repeatable)");
-   var after = check("Review local contrast (LHE) again after masked blends");
+   var after = check("Review local contrast again after masked blends");
    var button = new PushButton(options); button.text = "Prepare luminance"; button.onClick = function() { options.ok(); };
    var skip = new PushButton(options); skip.text = "Use automatic match only"; skip.onClick = function() { options.cancel(); };
    var buttons = new HorizontalSizer; buttons.spacing = 8; buttons.addStretch(); buttons.add(button); buttons.add(skip);
@@ -2930,6 +2935,13 @@ constructor()
    this.branchesBox.sizer.add(starReductionMethodControl.sizer);
    this.branchesBox.sizer.add(this.starReductionIterationsSizer);
 
+   this.linearHDREnabled = new CheckBox(this.content);
+   this.linearHDREnabled.text = "Optional linear HDR before stretching";
+   this.linearHDREnabled.checked = false;
+   this.linearHDREnabled.enabled = linearHDRAvailable();
+   this.linearHDREnabled.toolTip = "Review HDR on the linear starless branch, or on the linear master if there is no separation. Requires build 1727 or later.";
+   this.branchesBox.sizer.add(this.linearHDREnabled);
+
    this.hdrEnabled = new CheckBox(this.content);
    this.hdrEnabled.text = "Optional HDR: review preview and compare before saving";
    this.hdrEnabled.checked = false;
@@ -2946,7 +2958,7 @@ constructor()
    this.adaptiveEnabled.toolTip = "Apply native CurvesTransformation after HDR. Choose RGB/K, Lightness or Saturation, edit curve points and amount, and compare the preview before Apply or Skip.";
    this.branchesBox.sizer.add(this.adaptiveEnabled);
    this.finishingEnabled = new CheckBox(this.content);
-   this.finishingEnabled.text = "Final inspection, local contrast (LHE), noise cleanup, saturation and sharing export";
+   this.finishingEnabled.text = "Final inspection, local contrast, noise cleanup, saturation and sharing export";
    this.finishingEnabled.checked = true;
    this.finishingEnabled.toolTip = "Review each optional finishing step after Curves. Every processing stage has Apply/Skip. Save full-resolution XISF, then optionally export a separate resized JPEG/PNG.";
    this.branchesBox.sizer.add(this.finishingEnabled);
@@ -3319,7 +3331,27 @@ function installHDRCoreControls(dialog, view)
    dialog.adjustToContents();
 }
 
-function buildHDRCandidate(view, layers, strength, coreSettings, lightnessMask)
+function linearHDRAvailable()
+{
+   return typeof CoreApplication !== "undefined" && CoreApplication.versionBuild >= 1727 &&
+          typeof HDRMultiscaleTransform !== "undefined" && typeof new HDRMultiscaleTransform().linear === "boolean";
+}
+
+function renderLinearHDRPreview(view, screen)
+{
+   var preview = cloneHDRView(view, "_HDRDisplay");
+   try
+   {
+      var stretch = new HistogramTransformation;
+      var identity = [0, 0.5, 1, 0, 1];
+      stretch.H = [identity, identity, identity, [screen[1], screen[0], screen[2], 0, 1], identity];
+      if (!stretch.executeOn(preview.mainView)) throw new Error("Could not render the linear HDR preview.");
+      return preview.mainView.image.render(1, false);
+   }
+   finally { preview.forceClose(); }
+}
+
+function buildHDRCandidate(view, layers, strength, coreSettings, lightnessMask, linear)
 {
    var window = cloneHDRView(view, "_HDR");
    var coreMask = null;
@@ -3328,11 +3360,16 @@ function buildHDRCandidate(view, layers, strength, coreSettings, lightnessMask)
       checkAbortRequested();
       if (coreSettings !== null && coreSettings !== undefined) coreMask = buildHDRCoreMask(view, coreSettings);
       var hdr = new HDRMultiscaleTransform;
+      if (linear)
+      {
+         if (!linearHDRAvailable()) throw new Error("The installed HDRMultiscaleTransform does not support linear mode.");
+         hdr.linear = true;
+      }
       hdr.numberOfLayers = layers;
       hdr.numberOfIterations = 1;
       hdr.toLightness = view.image.isColor;
       hdr.preserveHue = view.image.isColor;
-      hdr.lightnessMask = lightnessMask === undefined ? true : lightnessMask;
+      hdr.lightnessMask = lightnessMask === undefined ? !linear : lightnessMask;
       hdr.deringing = true;
       hdr.smallScaleDeringing = 0.00;
       hdr.largeScaleDeringing = 0.25;
@@ -3457,11 +3494,22 @@ function installComparisonControls(self, view)
 
 class HDRReviewDialog extends Dialog
 {
-constructor(view)
+constructor(view, linear)
 {
    super();
    var self = this;
-   this.windowTitle = "HDR preview and comparison";
+   this.windowTitle = linear ? "Linear HDR before stretching" : "HDR preview and comparison";
+   this.hdrLinear = linear === true;
+   if (this.hdrLinear)
+   {
+      var screenReference = cloneHDRView(view, "_HDRScreenReference");
+      try
+      {
+         applyLinkedAutoSTF(screenReference.mainView, 0.25);
+         this.linearHDRScreen = screenReference.mainView.stf[0];
+      }
+      finally { screenReference.forceClose(); }
+   }
    this.hdrPreviewReady = false;
    this.candidate = null;
    this.previewRevision = 0;
@@ -3469,6 +3517,7 @@ constructor(view)
    this.previewStatus.text = "Showing Before. Click Update Preview to calculate After.";
    this.instructions = new Label(this);
    this.instructions.text = "Switch Before / After to compare HDR. Difference x10 is for inspection only. Update Preview after changing settings.\nApply keeps a separate HDR result; Skip preserves the image before HDR.";
+   if (this.hdrLinear) this.instructions.text += "\nBefore and After use the same display stretch. The accepted image remains linear.";
    this.layersLabel = new Label(this);
    this.layersLabel.text = "Layers:";
    this.layers = new SpinBox(this);
@@ -3484,7 +3533,7 @@ constructor(view)
    this.keepComparison = new CheckBox(this);
    this.keepComparison.text = "Keep a before-HDR comparison image";
    this.keepComparison.checked = true;
-   this.beforeBitmap = view.image.render(1, false);
+   this.beforeBitmap = this.hdrLinear ? renderLinearHDRPreview(view, this.linearHDRScreen) : view.image.render(1, false);
    this.afterBitmap = null;
    this.preview = new Control(this);
    this.preview.setMinSize(640, 320);
@@ -3540,10 +3589,14 @@ constructor(view)
          self.differenceBitmap = null;
          self.displayMode.currentItem = 1;
          logLine("HDR preview settings: " + self.layers.value + " layers, " + self.strength.value + "% blend.");
-         self.candidate = buildHDRCandidate(view, self.layers.value, self.strength.value,
+         self.candidate = self.hdrLinear ?
+            buildHDRCandidate(view, self.layers.value, self.strength.value, null, false, true) :
+            buildHDRCandidate(view, self.layers.value, self.strength.value,
             self.hdrCoreSettings ? self.hdrCoreSettings() : null, self.hdrLightnessMask);
          self.candidate.mainView.image.resetSelections();
-         self.afterBitmap = self.candidate.mainView.image.render(1, false);
+         self.afterBitmap = self.hdrLinear ?
+            renderLinearHDRPreview(self.candidate.mainView, self.linearHDRScreen) :
+            self.candidate.mainView.image.render(1, false);
          ++self.previewRevision;
          self.previewStatus.text = "Preview #" + self.previewRevision + ": " +
             previewChangeSummary(view.image, self.candidate.mainView.image);
@@ -3587,10 +3640,10 @@ constructor(view)
 }
 }
 
-function reviewHDR(view, luminance)
+function reviewHDR(view, luminance, linear)
 {
-   var dialog = new HDRReviewDialog(view);
-   installHDRCoreControls(dialog, view);
+   var dialog = new HDRReviewDialog(view, linear);
+   if (!linear) installHDRCoreControls(dialog, view);
    if (luminance)
    {
       dialog.windowTitle = "Luminance HDR review";
@@ -3623,11 +3676,12 @@ function reviewHDR(view, luminance)
       if (dialog.keepComparison.checked)
       {
          var before = cloneHDRView(view, "_BeforeHDR");
+         if (linear) before.mainView.stf = [dialog.linearHDRScreen, dialog.linearHDRScreen, dialog.linearHDRScreen, [0.5, 0, 1, 0, 1]];
          before.show();
       }
       dialog.candidate.show();
       accepted = true;
-      advancedRecord("HDR review applied",{layers:dialog.layers.value,blend:dialog.strength.value});
+      advancedRecord(linear ? "Linear HDR review applied" : "HDR review applied",{layers:dialog.layers.value,blend:dialog.strength.value});
       logLine("HDR applied: " + dialog.layers.value + " layers, " + dialog.strength.value + "% blend. Original view retained.");
       return dialog.candidate.mainView;
    }
@@ -4075,7 +4129,7 @@ function configuredFinalDenoise()
    return p;
 }
 
-function buildFinishingCandidate(view, kind, amount, radius, low, high, slope, nebulaMask)
+function buildFinishingCandidate(view, kind, amount, radius, low, high, slope, nebulaMask, nativeContrast)
 {
    if (!finiteNumber(amount) || amount < 0 || amount > 100)
       throw new Error("Finishing amount must be between 0 and 100 percent.");
@@ -4085,7 +4139,22 @@ function buildFinishingCandidate(view, kind, amount, radius, low, high, slope, n
       throw new Error("Saturation requires a color image. Skip this stage.");
    if (amount === 0) return cloneHDRView(view, "_" + kind.replace(/ /g, ""));
    var process;
-   if (kind === "Local contrast")
+   if (kind === "Local contrast" && nativeContrast)
+   {
+      if (typeof LocalContrastTransformation === "undefined")
+         throw new Error("LocalContrastTransformation is unavailable.");
+      if (nativeContrast.minimum >= nativeContrast.maximum)
+         throw new Error("Minimum scale must be smaller than maximum scale.");
+      process = new LocalContrastTransformation;
+      process.amount = amount / 100;
+      process.minScale = nativeContrast.minimum;
+      process.maxScale = nativeContrast.maximum;
+      process.brightStructures = nativeContrast.bright / 100;
+      process.darkStructures = nativeContrast.dark / 100;
+      process.noiseThreshold = nativeContrast.noise / 10;
+      process.linear = false;
+   }
+   else if (kind === "Local contrast")
    {
       process = new LocalHistogramEqualization;
       process.radius = radius;
@@ -4138,13 +4207,14 @@ function reviewFinishing(view, kind, luminance)
    for (;;)
    {
       var dialog = new FinishingReviewDialog(current, kind, pass);
-      if (luminance) dialog.windowTitle = "Luminance local contrast (LHE) - Pass " + pass;
+      if (luminance) dialog.windowTitle = "Luminance local contrast - Pass " + pass;
       if (settings !== null)
       {
          dialog.layers.value = settings.radius; dialog.strength.value = settings.amount;
          dialog.maskLow.value = settings.low; dialog.maskHigh.value = settings.high;
          dialog.keepComparison.checked = settings.keep;
          if (dialog.slopeLimit) dialog.slopeLimit.value = settings.slope;
+         if (settings.nativeContrast && dialog.restoreNativeContrast) dialog.restoreNativeContrast(settings.nativeContrast);
          if (settings.mask && dialog.restoreNebulaMask) dialog.restoreNebulaMask(settings.mask);
       }
       var accepted = false;
@@ -4156,14 +4226,15 @@ function reviewFinishing(view, kind, luminance)
             var before = cloneHDRView(current, "_Before" + kind.replace(/ /g, "")); before.show();
          }
          dialog.candidate.show(); accepted = true;
-         advancedRecord(kind+" finishing pass",{pass:pass,amount:dialog.strength.value,radius:dialog.layers.value,maskLow:dialog.maskLow.value/1000,maskHigh:dialog.maskHigh.value/1000,slopeLimit:dialog.slopeLimit.value/10,mask:dialog.nebulaMaskSettings?dialog.nebulaMaskSettings():null});
+         var nativeContrast = dialog.nativeContrastSettings ? dialog.nativeContrastSettings() : null;
+         advancedRecord(kind+" finishing pass",{pass:pass,nativeContrast:nativeContrast,amount:dialog.strength.value,radius:dialog.layers.value,maskLow:dialog.maskLow.value/1000,maskHigh:dialog.maskHigh.value/1000,slopeLimit:dialog.slopeLimit.value/10,mask:dialog.nebulaMaskSettings?dialog.nebulaMaskSettings():null});
          logLine(kind + " pass " + pass + " applied: " + dialog.strength.value +
             "% amount, radius=" + dialog.layers.value + "; original view retained.");
          current = dialog.candidate.mainView;
          if (kind !== "Local contrast" || !dialog.anotherPassRequested) return current;
          settings = {radius:dialog.layers.value, amount:dialog.strength.value,
             low:dialog.maskLow.value, high:dialog.maskHigh.value, keep:dialog.keepComparison.checked,
-            slope:dialog.slopeLimit ? dialog.slopeLimit.value : 15,
+            slope:dialog.slopeLimit ? dialog.slopeLimit.value : 15, nativeContrast:nativeContrast,
             mask:dialog.nebulaMaskSettings ? dialog.nebulaMaskSettings() : null};
          ++pass;
       }
@@ -4260,7 +4331,7 @@ constructor(view, kind, pass)
 {
    super();
    var self = this;
-   this.windowTitle = kind === "Local contrast" ? "Local contrast (LHE) - Pass " + (pass || 1) : kind + " review";
+   this.windowTitle = kind === "Local contrast" ? "Local contrast - Pass " + (pass || 1) : kind + " review";
    this.anotherPassRequested = false;
    this.candidate = null;
    this.previewRevision = 0;
@@ -4269,7 +4340,7 @@ constructor(view, kind, pass)
    this.instructions = new Label(this);
    this.instructions.text = kind === "Inspection" ? "Inspect at 100%: background noise, star halos, clipped highlights and faint detail. Drag to pan." : "Preview " + kind + ". Compare Before / After at 100%; drag to pan. Apply keeps a separate result.\nLocal contrast and saturation protect dark background and bright highlights with a smooth brightness mask.";
    if (kind === "Local contrast") this.instructions.text += "\nAn optional registered grayscale nebula mask replaces brightness protection unless Also use brightness protection is checked. White allows; black protects.";
-   if (kind === "Local contrast") this.instructions.text += "\nApply and add another LHE pass keeps this preview and opens the next pass with its own settings and mask. Update Preview only recalculates this pass; it never stacks passes. Finish without this pass keeps earlier accepted passes.";
+   if (kind === "Local contrast") this.instructions.text += "\nApply and add another pass keeps this preview and opens the next pass with its own settings and mask. Update Preview only recalculates this pass; it never stacks passes. Finish without this pass keeps earlier accepted passes.";
    this.layersLabel = new Label(this);
    this.layersLabel.text = "Kernel radius (pixels):";
    this.layers = new SpinBox(this);
@@ -4319,11 +4390,11 @@ constructor(view, kind, pass)
    this.updateButton = new PushButton(this);
    this.updateButton.text = "Update Preview";
    this.applyButton = new PushButton(this);
-   this.applyButton.text = kind === "Local contrast" ? "Apply LHE and finish" : "Apply " + kind;
+   this.applyButton.text = kind === "Local contrast" ? "Apply local contrast and finish" : "Apply " + kind;
    this.previewReady = this.applyButton.enabled = false;
    this.anotherPassButton = new PushButton(this);
-   this.anotherPassButton.text = "Apply and add another LHE pass";
-   this.anotherPassButton.toolTip = "Accept the current masked LHE result, then review another pass. Adjust kernel radius, amount, contrast limit and mask independently for each pass.";
+   this.anotherPassButton.text = "Apply and add another pass";
+   this.anotherPassButton.toolTip = "Accept the current masked result, then review another pass. Choose the method, amount, and mask independently for each pass.";
    this.anotherPassButton.enabled = false;
    this.anotherPassButton.visible = kind === "Local contrast";
    this.anotherPassButton.onClick = function() {
@@ -4364,7 +4435,7 @@ constructor(view, kind, pass)
          self.differenceBitmap = null;
          self.displayMode.currentItem = 1;
          logLine(kind + " preview settings: " + self.strength.value + "% amount.");
-         self.candidate = buildFinishingCandidate(view, kind, self.strength.value, self.layers.value, self.maskLow.value/1000, self.maskHigh.value/1000, self.slopeLimit.value/10, self.nebulaMaskSettings ? self.nebulaMaskSettings() : null);
+         self.candidate = buildFinishingCandidate(view, kind, self.strength.value, self.layers.value, self.maskLow.value/1000, self.maskHigh.value/1000, self.slopeLimit.value/10, self.nebulaMaskSettings ? self.nebulaMaskSettings() : null, self.nativeContrastSettings ? self.nativeContrastSettings() : null);
          self.candidate.mainView.image.resetSelections();
          self.afterBitmap = self.candidate.mainView.image.render(1, false);
          ++self.previewRevision;
@@ -4408,6 +4479,54 @@ constructor(view, kind, pass)
    slopeRow.add(this.slopeLabel); slopeRow.add(this.slopeLimit); slopeRow.addStretch();
    this.sizer.add(slopeRow);
    this.slopeLabel.visible = this.slopeLimit.visible = kind === "Local contrast";
+   if (kind === "Local contrast" && typeof LocalContrastTransformation !== "undefined")
+   {
+      var method = new ComboBox(this);
+      method.addItem("LocalHistogramEqualization");
+      method.addItem("LocalContrastTransformation");
+      method.currentItem = 0;
+      var methodRow = new HorizontalSizer; methodRow.spacing = 8;
+      var methodLabel = new Label(this); methodLabel.text = "Method:";
+      methodRow.add(methodLabel); methodRow.add(method); methodRow.addStretch();
+      this.sizer.add(methodRow);
+      var nativeRow = new HorizontalSizer; nativeRow.spacing = 8;
+      var nativeControls = [];
+      function addNativeControl(label, initial, min, max)
+      {
+         var caption = new Label(self); caption.text = label;
+         var control = new SpinBox(self);
+         control.minValue = min; control.maxValue = max; control.value = initial;
+         control.onValueUpdated = dirty;
+         nativeRow.add(caption); nativeRow.add(control); nativeControls.push(caption, control);
+         return control;
+      }
+      var minimum = addNativeControl("Min scale:", 4, 2, 128);
+      var maximum = addNativeControl("Max scale:", 64, 4, 256);
+      var bright = addNativeControl("Bright (%):", 0, -100, 100);
+      var dark = addNativeControl("Dark (%):", 0, -100, 100);
+      var noise = addNativeControl("Noise threshold (×10):", 30, 0, 100);
+      nativeRow.addStretch(); this.sizer.add(nativeRow);
+      function updateMethod()
+      {
+         var native = method.currentItem === 1;
+         self.layersLabel.visible = self.layers.visible = self.slopeLabel.visible = self.slopeLimit.visible = !native;
+         for (var index = 0; index < nativeControls.length; ++index) nativeControls[index].visible = native;
+         dirty();
+      }
+      method.onItemSelected = updateMethod;
+      this.nativeContrastSettings = function()
+      {
+         return method.currentItem === 1 ? {minimum:minimum.value, maximum:maximum.value,
+            bright:bright.value, dark:dark.value, noise:noise.value} : null;
+      };
+      this.restoreNativeContrast = function(values)
+      {
+         minimum.value = values.minimum; maximum.value = values.maximum;
+         bright.value = values.bright; dark.value = values.dark; noise.value = values.noise;
+         method.currentItem = 1; updateMethod();
+      };
+      updateMethod();
+   }
    this.sizer.add(this.maskOptions);
    if (kind === "Local contrast") { this.sizer.add(this.nebulaMaskRow); this.sizer.add(this.nebulaRegisteredRow); }
    this.sizer.add(this.denoiseHint);
@@ -4415,7 +4534,7 @@ constructor(view, kind, pass)
    this.sizer.add(this.previewStatus);
    this.sizer.add(this.keepComparison);
    this.sizer.add(this.buttons);
-   this.layers.visible = this.layersLabel.visible = kind === "Local contrast";
+   if (!this.nativeContrastSettings) this.layers.visible = this.layersLabel.visible = kind === "Local contrast";
    this.maskLow.visible = this.maskHigh.visible = this.maskLabel.visible = kind === "Local contrast" || kind === "Saturation";
    if (kind === "Inspection")
    {
@@ -4892,6 +5011,8 @@ function executeWorkflow(self, quiet)
          {
             var dualStars=advancedControlledStars(branches);branches.controlledStarsView=dualStars.mainView;dualStars.show();
          }
+         if (self.linearHDREnabled && self.linearHDREnabled.checked)
+            branches.starlessView = reviewHDR(branches.starlessView, false, true);
          if (advancedStarlessFinal(self))
          {
             clearDisplaySTF(branches.starlessView);
@@ -4961,12 +5082,17 @@ function executeWorkflow(self, quiet)
          }
       }
       }
-      else if (self.finalStretch.currentItem > 0)
+      else
       {
-         checkAbortRequested();
-         clearDisplaySTF(view);
-         applySelectedAutoHistogram(view, self.finalStretch.currentItem, 0.15);
-         checkAbortRequested();
+         if (self.linearHDREnabled && self.linearHDREnabled.checked)
+            view = reviewHDR(view, false, true);
+         if (self.finalStretch.currentItem > 0)
+         {
+            checkAbortRequested();
+            clearDisplaySTF(view);
+            applySelectedAutoHistogram(view, self.finalStretch.currentItem, 0.15);
+            checkAbortRequested();
+         }
       }
 
       var completion = "Workflow completed successfully.";

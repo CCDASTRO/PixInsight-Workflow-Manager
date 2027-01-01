@@ -1,6 +1,6 @@
-# CCDASTRO PixInsight Workflow Manager v1.10.3
+# CCDASTRO PixInsight Workflow Manager v1.10.4
 
-[Download the v1.10.3 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.3/CCDASTROWorkflowManager-1.10.3-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
+[Download the v1.10.4 source ZIP](https://github.com/CCDASTRO/PixInsight-Workflow-Manager/releases/download/v1.10.4/CCDASTROWorkflowManager-1.10.4-source.zip). This archive includes source, documentation and tests. For installation, use PixInsight Update Manager or the signed release package.
 
 A configurable PixInsight workflow for integrated linear color images or separate
 registered LRGB masters. Choose processing tools and review stretching, masks and
@@ -577,9 +577,19 @@ remains an optional reduction choice; compare its effect before accepting.
 
 ## Optional HDR: placement, preview and core protection
 
+On PixInsight build 1727 or later, enable **Optional linear HDR before stretching**
+to review bright-structure compression on the linear starless branch, or on the
+linear master if star separation is off. Click **Update Preview**, compare both
+images with the same display stretch, then **Apply HDR** or **Skip HDR**. The
+accepted pixels remain linear and continue into the selected workflow stretch.
+This option is off by default and independent of the post-stretch HDR review.
+
 HDR uses native HDRMultiscaleTransform to compress bright structures. It defaults
-off; remembered workflow settings retain your selection. A real workflow stretch
-is required. HDR cannot reconstruct clipped core detail or repair existing halos.
+off; remembered workflow settings retain your selection. The post-stretch review
+is available after a real workflow stretch. HDR cannot reconstruct clipped core detail
+or repair existing halos.
+
+
 
 ### Choose where HDR runs
 
@@ -735,6 +745,13 @@ it; cancelling the final save or sharing export leaves the images open.
 
 ### Repeat local contrast at different scales
 
+On build 1727 or later, choose **LocalContrastTransformation** from **Method** in
+Local Contrast Review. Set **Min scale** and **Max scale** to select structure
+sizes, use **Bright** and **Dark** to bias the effect, and use **Noise threshold**
+to avoid amplifying small fluctuations. Both methods use the same brightness
+protection and optional nebula mask. **Apply and add another pass** starts a new
+review from the accepted result. LocalHistogramEqualization remains the default.
+
 In **Local contrast review**, click **Update Preview**, inspect Before/After at
 100%, then choose **Add another local contrast pass** to accept that preview
 and open the next pass. Its Before image is the last accepted result. Settings
@@ -872,6 +889,14 @@ External tools retain their own installation, licensing and model requirements. 
 <a id="revision-history"></a>
 
 ## Changelog
+
+### v1.10.4
+
+Adds native LocalContrastTransformation to Local Contrast Review and an opt-in
+linear HDRMultiscaleTransform review before stretching. Both native preview
+paths ran on a real test master in PixInsight 1.9.6 build 1730. The tests
+verified separate results, preservation of the input, and disabled Apply after
+settings changed. All 39 regression suites passed.
 
 ### v1.10.3
 

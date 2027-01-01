@@ -104,7 +104,7 @@ finishingActions=[d=>{
  d.updateButton.onClick();firstAccepted=d.candidate;
  d.anotherPassButton.onClick();return true;
 },d=>{
- assert.match(d.windowTitle,/Local contrast \(LHE\) - Pass 2/);assert.equal(d.layers.value,150);assert.equal(d.strength.value,20);assert.equal(d.slopeLimit.value,12);
+ assert.match(d.windowTitle,/Local contrast - Pass 2/);assert.equal(d.layers.value,150);assert.equal(d.strength.value,20);assert.equal(d.slopeLimit.value,12);
  assert.equal(d.skipButton.text,'Finish without this pass');
  d.layers.value=64;d.strength.value=10;d.updateButton.onClick();
  assert.equal(bases.at(-1),firstAccepted.mainView);secondAccepted=d.candidate;
@@ -125,3 +125,12 @@ d.updateButton.onClick();assert.equal(d.anotherPassButton.enabled,true);
 d.maskHigh.onValueUpdated();assert.equal(d.anotherPassButton.enabled,false);
 fail='LocalHistogramEqualization';d.updateButton.onClick();assert.equal(d.anotherPassButton.enabled,false);assert.equal(d.applyButton.enabled,false);fail='';
 console.log('Repeated local contrast tests passed');
+
+ctx.LocalContrastTransformation=proc('LocalContrastTransformation');
+const lctSettings={minimum:4,maximum:64,bright:5,dark:-5,noise:30};
+ctx.buildFinishingCandidate(view,'Local contrast',60,64,.05,.85,1.5,null,lctSettings);
+const lct=processes.findLast(x=>x.id==='LocalContrastTransformation').p;
+assert.deepEqual([lct.amount,lct.minScale,lct.maxScale,lct.brightStructures,lct.darkStructures,lct.noiseThreshold,lct.linear],
+  [.6,4,64,.05,-.05,3,false]);
+assert.throws(()=>ctx.buildFinishingCandidate(view,'Local contrast',60,64,.05,.85,1.5,null,
+  {...lctSettings,minimum:64}),/Minimum scale/);

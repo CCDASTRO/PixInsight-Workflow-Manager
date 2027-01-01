@@ -5,10 +5,10 @@
       <p>Configurable post-processing workflows for integrated color master images.</p>
    </description>
    <platform os="all" arch="noarch" version="1.9.4:1.9.6">
-      <package fileName="CCDASTROWorkflowManager-1.10.3.zip" sha1="887ee2f9504ddc14b19919cef453d7d56e4c8ffd" type="script" releaseDate="20261218135923">
-         <title>CCDASTRO Workflow Manager 1.10.3</title>
+      <package fileName="CCDASTROWorkflowManager-1.10.4.zip" sha1="f90c675c6293c7c11266ee7b67e4d394fd1388bf" type="script" releaseDate="20270101010218">
+         <title>CCDASTRO Workflow Manager 1.10.4</title>
          <description>
-            <p>Optional dual narrowband MGC for linear RGB on PixInsight build 1725 or later. ImageSolver and Gaia DR4 tested on build 1725.</p>
+            <p>Local Contrast Review adds native LocalContrastTransformation, and optional linear HDR now runs before stretching. Both features were verified on PixInsight 1.9.6 build 1730 and require build 1727 or later.</p>
             <ul>
                <li>Scores are provisional heuristics. Widths are moment estimates, not fitted PSFs; true object SNR and calibration accuracy are not measured. Background variation is not penalized. Insufficient measurements leave the overall score unavailable. No new processing blocks.</li>
                <li>MultiscaleTGVDenoise is available for linear processing, ordered passes and general-mode final cleanup; no model or icon required.</li>
@@ -23,4 +23,4 @@
       </package>
    </platform>
 </xri>
-<Signature developerId="CCDASTRO" timestamp="2026-12-18T14:00:08.568Z" encoding="Base64">8WR9TuHwMAYVptm2Qn6nZhdylDY+QTbrghqymjVEgfV1/R+oVQmeSbRjxQsNpQ7UNyG/aBc4w9i4/DCb/ZzeBg==</Signature>
+<Signature developerId="CCDASTRO" timestamp="2027-01-01T01:02:36.301Z" encoding="Base64">MQZC52qfudr/HjFPCvRzFFjTispsew2+oJKM0hYHHI6+AbjDV0aNfd0KLb2XFgOEKp8iTHkL6b7qG320BXVxBw==</Signature>

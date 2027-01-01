@@ -44,6 +44,17 @@ assert.equal(f.processes[1].expression, "(0.7)*original + (0.3)*$T");
 assert.equal(result.closed, undefined);
 const noMask = fixture(); noMask.context.buildHDRCandidate(noMask.view, 8, 100, null, false);
 assert.equal(noMask.processes[0].lightnessMask, false);
+const linear = fixture();
+linear.context.CoreApplication = { versionBuild: 1726 };
+assert.throws(() => linear.context.buildHDRCandidate(linear.view, 6, 30, null, undefined, true), /linear mode/);
+assert.equal(linear.windows[0].closed, true);
+linear.context.CoreApplication.versionBuild = 1730;
+const hdrProcess = linear.context.HDRMultiscaleTransform;
+linear.context.HDRMultiscaleTransform = function () { hdrProcess.call(this); this.linear = false; };
+linear.context.buildHDRCandidate(linear.view, 6, 30, null, undefined, true);
+const linearProcess = linear.processes.find(p => p.numberOfLayers === 6);
+assert.equal(linearProcess.linear, true);
+assert.equal(linearProcess.lightnessMask, false);
 for (const failure of ["hdr", "blend", "abort"]) {
   f = fixture(failure);
   assert.throws(() => f.context.buildHDRCandidate(f.view, 6, 30));
